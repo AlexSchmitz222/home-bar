@@ -271,6 +271,10 @@ test('Entitäten: Art, Beschriftung, Favoriten', () => {
     assert.deepEqual(picks.map(p => p.id), ['light.a', 'light.z']);
     assert.equal(picks[1].subtitle, 'Büro · light.z');
 
+    // Schalter senden immer an/aus, nie „toggle“ – sonst flackert es bei Rückmeldungen
+    assert.equal(entities.switchService(true), 'turn_on');
+    assert.equal(entities.switchService(false), 'turn_off');
+
     assert.deepEqual(entities.moveUp(['a', 'b', 'c'], 2), ['a', 'c', 'b']);
     assert.deepEqual(entities.moveUp(['a', 'b'], 0), ['a', 'b']);
     assert.deepEqual(entities.without(['a', 'b'], 'a'), ['b']);

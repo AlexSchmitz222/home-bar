@@ -37,6 +37,12 @@ export const friendlyName = (state, id) => state?.attributes?.friendly_name || i
 
 export const isOn = state => state?.state === 'on';
 
+/**
+ * Dienst für einen Schalter: immer ausdrücklich an/aus statt „toggle“. Kommt ein
+ * Klick doppelt an (oder eine Rückmeldung als Klick), bleibt der Zustand stabil.
+ */
+export const switchService = on => (on ? 'turn_on' : 'turn_off');
+
 export const isUnavailable = state => !state || state.state === 'unavailable';
 
 /** Wie ein Favorit im Menü erscheint: 'switch' | 'scene' | 'sensor' */

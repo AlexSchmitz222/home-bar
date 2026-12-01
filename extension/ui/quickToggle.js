@@ -13,6 +13,7 @@ import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import * as entities from '../lib/core/entities.js';
 import * as areas from '../lib/core/areas.js';
 import {schedule} from '../lib/platform/glib.js';
+import {switchItem, syncSwitch} from './switchItem.js';
 
 const ICON = 'display-brightness-symbolic';
 
@@ -69,9 +70,8 @@ class RoomToggle extends QuickMenuToggle {
         if (room.lights.length > 1) {
             for (const id of room.lights) {
                 const s = states.get(id);
-                const item = new PopupMenu.PopupSwitchMenuItem(entities.friendlyName(s, id), entities.isOn(s));
-                item.connect('toggled', () =>
-                    this._call(this._ha.callService('light', 'toggle', {target: {entity_id: id}})));
+                const item = switchItem(entities.friendlyName(s, id), entities.isOn(s), on =>
+                    this._call(this._ha.callService('light', entities.switchService(on), {target: {entity_id: id}})));
                 this.menu.addMenuItem(item);
                 this._lightItems.set(id, item);
             }
@@ -110,7 +110,7 @@ class RoomToggle extends QuickMenuToggle {
         const item = this._lightItems.get(entityId);
         if (item) {
             const s = this._getStates().get(entityId);
-            item.setToggleState(entities.isOn(s));
+            syncSwitch(item, entities.isOn(s));
             item.setSensitive(!entities.isUnavailable(s));
         }
         if (this._room.lights.includes(entityId))
