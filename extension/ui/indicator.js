@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Panel-Menü (GNOME-Shell-Oberfläche). Entscheidungen und Beschriftungen kommen
+// aus lib/core/, hier wird nur dargestellt und auf Klicks reagiert.
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -6,6 +9,11 @@ import Clutter from 'gi://Clutter';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
+
+import * as entities from '../lib/core/entities.js';
+import * as areas from '../lib/core/areas.js';
+import {describeError} from '../lib/core/errors.js';
+import {NOT_SET_UP_SHORT} from '../lib/core/musicAssistant.js';
 
 const TYPE_ICONS = {
     track: 'audio-x-generic-symbolic',
@@ -17,42 +25,47 @@ const TYPE_ICONS = {
     podcast: 'audio-input-microphone-symbolic',
 };
 
-const STATE_DE = {
-    playing: 'spielt',
-    paused: 'pausiert',
-    idle: 'bereit',
-    off: 'aus',
-    unavailable: 'nicht erreichbar',
-};
-
-const SWITCHABLE = ['light', 'switch', 'fan', 'input_boolean', 'automation', 'script'];
-
 export const HomeHubIndicator = GObject.registerClass(
 class HomeHubIndicator extends PanelMenu.Button {
-    _init(extension, ha, ma) {
+    _init(settings, ha, ma) {
         super._init(0.0, 'Home Hub');
-        this._settings = extension.getSettings();
+        this._settings = settings;
         this._ha = ha;
         this._ma = ma;
         this._states = new Map();
+        this._rooms = [];            // alle Räume (aus core/areas.listRooms)
+        this._roomItems = new Map(); // room.id → {room, summary, toggle}
+        this._lightItems = new Map(); // light entity_id → PopupSwitchMenuItem
         this._players = new Map();
         this._timeouts = new Set();
+        this._loaded = false;
 
         this.add_child(new St.Icon({icon_name: 'user-home-symbolic', style_class: 'system-status-icon'}));
 
         this._status = new PopupMenu.PopupMenuItem('Verbinde …', {reactive: false});
+        this._status.label.clutter_text.line_wrap = true;
         this.menu.addMenuItem(this._status);
+
+        this._roomsTitle = new PopupMenu.PopupSeparatorMenuItem('Räume');
+        this.menu.addMenuItem(this._roomsTitle);
+        this._roomsSection = new PopupMenu.PopupMenuSection();
+        this.menu.addMenuItem(this._roomsSection);
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Geräte'));
         this._devices = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._devices);
 
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Musik'));
+        this._musicTitle = new PopupMenu.PopupSeparatorMenuItem('Musik');
+        this.menu.addMenuItem(this._musicTitle);
         this._playersSection = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._playersSection);
 
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Suche'));
+        this._searchTitle = new PopupMenu.PopupSeparatorMenuItem('Suche');
+        this.menu.addMenuItem(this._searchTitle);
         this._buildSearch();
+
+        this._roomsTitle.visible = false;
+        this._setSearchVisible(false);
     }
 
     // --- Status / Daten ------------------------------------------------
@@ -63,10 +76,20 @@ class HomeHubIndicator extends PanelMenu.Button {
             this._status.label.text = text;
     }
 
-    setStates(states) {
+    /** states: Array aus get_states, rooms: core/areas.listRooms(...) */
+    setData(states, rooms) {
         this._states = new Map(states.map(s => [s.entity_id, s]));
+        this._rooms = rooms;
+        this._loaded = true;
+        this.renderAll();
+    }
+
+    renderAll() {
+        this._playerNames = entities.uniqueNames(this._ma.playerIds, this._states);
+        this.renderRooms();
         this.renderDevices();
         this.renderPlayers();
+        this._setSearchVisible(this._ma.available);
     }
 
     updateState(entityId, newState) {
@@ -75,13 +98,117 @@ class HomeHubIndicator extends PanelMenu.Button {
         else
             this._states.delete(entityId);
 
-        if (this._ma.isPlayer(entityId))
+        if (this._players.has(entityId))
             this._updatePlayer(entityId);
-        else if (this._settings.get_strv('favorite-entities').includes(entityId))
-            this.renderDevices(); // einfach & robust; bei vielen Favoriten gezielt updaten
+        if (this._lightItems.has(entityId))
+            this._updateLight(entityId);
+        if (this._settings.get_strv('favorite-entities').includes(entityId))
+            this.renderDevices();
     }
 
-    // --- Geräte --------------------------------------------------------
+    _call(promise) {
+        promise.catch(e => this._notifyError(e));
+    }
+
+    // --- Räume ---------------------------------------------------------
+
+    _visibleRooms() {
+        return areas.visibleRooms(this._rooms, this._settings.get_strv('hidden-areas'));
+    }
+
+    renderRooms() {
+        this._roomsSection.removeAll();
+        this._roomItems.clear();
+        this._lightItems.clear();
+        this._forgetPlayers(id => !this._playersOutsideRooms().includes(id));
+
+        const rooms = this._visibleRooms();
+        this._roomsTitle.visible = rooms.length > 0;
+        for (const room of rooms)
+            this._addRoom(room);
+    }
+
+    _addRoom(room) {
+        const sub = new PopupMenu.PopupSubMenuMenuItem(room.name, true);
+        sub.icon.icon_name = 'user-home-symbolic';
+
+        const summary = new St.Label({
+            style_class: 'home-hub-dim', y_align: Clutter.ActorAlign.CENTER,
+        });
+        // Vor dem Aufklapp-Pfeil einfügen
+        sub.insert_child_at_index(summary, sub.get_n_children() - 1);
+
+        // Ein Klick: alle Lichter des Raums an/aus – ohne das Untermenü zu öffnen
+        const toggle = new St.Button({
+            child: new St.Icon({icon_name: 'display-brightness-symbolic', style_class: 'popup-menu-icon'}),
+            style_class: 'button home-hub-room-toggle',
+            can_focus: true,
+            accessible_name: `Licht ${room.name}`,
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: room.lights.length > 0,
+        });
+        toggle.connect('clicked', () => {
+            const service = areas.roomToggleService(room, this._states);
+            this._call(this._ha.callService('light', service, {target: {entity_id: room.lights}}));
+        });
+        sub.insert_child_at_index(toggle, sub.get_n_children() - 1);
+
+        for (const id of room.lights) {
+            const s = this._states.get(id);
+            const item = new PopupMenu.PopupSwitchMenuItem(entities.friendlyName(s, id), entities.isOn(s));
+            item.setSensitive(!entities.isUnavailable(s));
+            item.connect('toggled', () =>
+                this._call(this._ha.callService('light', 'toggle', {target: {entity_id: id}})));
+            sub.menu.addMenuItem(item);
+            this._lightItems.set(id, item);
+        }
+        if (room.lights.length && room.players.length)
+            sub.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        for (const id of room.players)
+            this._addPlayer(id, sub.menu, true);
+
+        this._roomsSection.addMenuItem(sub);
+        this._roomItems.set(room.id, {room, summary, toggle});
+        this._updateRoom(room.id);
+    }
+
+    _roomOfLight(id) {
+        return this._rooms.find(r => r.lights.includes(id));
+    }
+
+    _updateLight(id) {
+        const s = this._states.get(id);
+        const item = this._lightItems.get(id);
+        item.setToggleState(entities.isOn(s));
+        item.setSensitive(!entities.isUnavailable(s));
+        const room = this._roomOfLight(id);
+        if (room)
+            this._updateRoom(room.id);
+    }
+
+    _updateRoom(roomId) {
+        const entry = this._roomItems.get(roomId);
+        if (!entry)
+            return;
+        const {on, total, text} = areas.roomLightSummary(entry.room, this._states);
+        entry.summary.text = text;
+        entry.toggle.checked = on > 0;
+        // Kein Licht erreichbar: Knopf sichtbar lassen (Layout), aber nicht klickbar
+        entry.toggle.reactive = total > 0;
+        entry.toggle.can_focus = total > 0;
+        entry.toggle.opacity = total > 0 ? 255 : 100;
+    }
+
+    /** Nur für tools/devshell.sh: Menü und den ersten Raum mit Playern aufklappen. */
+    openForDebug() {
+        this.menu.open();
+        const items = this._roomsSection._getMenuItems();
+        const rooms = this._visibleRooms();
+        const i = Math.max(0, rooms.findIndex(r => r.players.length));
+        items[i]?.setSubmenuShown?.(true);
+    }
+
+    // --- Geräte (Favoriten) --------------------------------------------
 
     renderDevices() {
         this._devices.removeAll();
@@ -93,92 +220,141 @@ class HomeHubIndicator extends PanelMenu.Button {
         }
         for (const id of favorites) {
             const s = this._states.get(id);
-            const name = s?.attributes?.friendly_name ?? id;
-            const domain = id.split('.')[0];
+            const name = entities.friendlyName(s, id);
 
-            if (SWITCHABLE.includes(domain)) {
-                const item = new PopupMenu.PopupSwitchMenuItem(name, s?.state === 'on');
-                item.connect('toggled', () => {
-                    this._ha.callService('homeassistant', 'toggle', {target: {entity_id: id}})
-                        .catch(e => this._notifyError(e));
-                });
+            switch (entities.deviceKind(id)) {
+            case 'switch': {
+                const item = new PopupMenu.PopupSwitchMenuItem(name, entities.isOn(s));
+                item.setSensitive(!entities.isUnavailable(s));
+                item.connect('toggled', () =>
+                    this._call(this._ha.callService('homeassistant', 'toggle', {target: {entity_id: id}})));
                 this._devices.addMenuItem(item);
-            } else if (domain === 'scene') {
+                break;
+            }
+            case 'scene': {
                 const item = new PopupMenu.PopupImageMenuItem(name, 'starred-symbolic');
-                item.connect('activate', () => {
-                    this._ha.callService('scene', 'turn_on', {target: {entity_id: id}})
-                        .catch(e => this._notifyError(e));
-                });
+                item.connect('activate', () =>
+                    this._call(this._ha.callService('scene', 'turn_on', {target: {entity_id: id}})));
                 this._devices.addMenuItem(item);
-            } else {
+                break;
+            }
+            default:
                 // Sensoren & Co.: nur anzeigen
-                const unit = s?.attributes?.unit_of_measurement ?? '';
                 this._devices.addMenuItem(new PopupMenu.PopupMenuItem(
-                    `${name}: ${s?.state ?? '–'} ${unit}`.trim(), {reactive: false}));
+                    entities.sensorText(s, id), {reactive: false}));
             }
         }
     }
 
     // --- Player --------------------------------------------------------
 
+    _playersOutsideRooms() {
+        return areas.playersOutsideRooms(this._ma.playerIds, this._visibleRooms());
+    }
+
     renderPlayers() {
         this._playersSection.removeAll();
-        this._players.clear();
+        this._forgetPlayers(id => this._playersOutsideRooms().includes(id));
+        if (!this._loaded)
+            return;
 
-        if (!this._ma.playerIds.size) {
-            this._playersSection.addMenuItem(new PopupMenu.PopupMenuItem(
-                'Keine Music-Assistant-Player gefunden', {reactive: false}));
+        const ids = this._playersOutsideRooms();
+        this._musicTitle.visible = !this._ma.available || ids.length > 0 || this._ma.playerIds.size === 0;
+        if (!this._ma.available) {
+            this._addInfo(this._playersSection, NOT_SET_UP_SHORT);
             return;
         }
+        if (!this._ma.playerIds.size) {
+            this._addInfo(this._playersSection, 'Keine Music-Assistant-Player gefunden');
+            return;
+        }
+        for (const id of ids)
+            this._addPlayer(id, this._playersSection, false);
+    }
 
-        for (const id of this._ma.playerIds) {
+    _addInfo(section, text) {
+        const item = new PopupMenu.PopupMenuItem(text, {reactive: false});
+        item.label.clutter_text.line_wrap = true;
+        item.label.style_class = 'home-hub-dim';
+        section.addMenuItem(item);
+    }
+
+    /** Einträge vergessen (Timeouts aufräumen), deren Menü gleich neu gebaut wird. */
+    _forgetPlayers(predicate) {
+        for (const [id, entry] of this._players) {
+            if (!predicate(id))
+                continue;
+            if (entry.volTimeout)
+                this._removeTimeout(entry.volTimeout);
+            this._players.delete(id);
+        }
+    }
+
+    /**
+     * flat = true: im Raum-Untermenü als eigene Zeilen (Untermenüs lassen sich
+     * nicht verschachteln); sonst als eigenes Untermenü im Abschnitt „Musik“.
+     */
+    _addPlayer(id, menu, flat) {
+        let label;
+        if (flat) {
+            const head = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+            head.add_child(new St.Icon({icon_name: 'audio-speakers-symbolic', style_class: 'popup-menu-icon'}));
+            label = new St.Label({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            head.add_child(label);
+            menu.addMenuItem(head);
+        } else {
             const sub = new PopupMenu.PopupSubMenuMenuItem('', true);
             sub.icon.icon_name = 'audio-speakers-symbolic';
-
-            // Steuerleiste
-            const controls = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-            const box = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER, style_class: 'home-hub-controls'});
-            for (const [icon, fn] of [
-                ['media-skip-backward-symbolic', () => this._ma.previous(id)],
-                ['media-playback-start-symbolic', () => this._ma.playPause(id)],
-                ['media-skip-forward-symbolic', () => this._ma.next(id)],
-            ]) {
-                const btn = new St.Button({
-                    child: new St.Icon({icon_name: icon}),
-                    style_class: 'button home-hub-button',
-                    can_focus: true,
-                });
-                btn.connect('clicked', () => fn().catch(e => this._notifyError(e)));
-                box.add_child(btn);
-            }
-            controls.add_child(box);
-            sub.menu.addMenuItem(controls);
-
-            // Lautstärke
-            const volItem = new PopupMenu.PopupBaseMenuItem({activate: false});
-            volItem.add_child(new St.Icon({icon_name: 'audio-volume-medium-symbolic', style_class: 'popup-menu-icon'}));
-            const slider = new Slider(0);
-            slider.x_expand = true;
-            volItem.add_child(slider);
-            sub.menu.addMenuItem(volItem);
-
-            const entry = {sub, slider, playBtn: box.get_child_at_index(1), volTimeout: 0, updating: false};
-            slider.connect('notify::value', () => {
-                if (entry.updating)
-                    return;
-                // Entprellen, damit nicht jeder Pixel einen Dienstaufruf auslöst
-                if (entry.volTimeout)
-                    this._removeTimeout(entry.volTimeout);
-                entry.volTimeout = this._addTimeout(200, () => {
-                    entry.volTimeout = 0;
-                    this._ma.setVolume(id, slider.value).catch(e => this._notifyError(e));
-                });
-            });
-
-            this._players.set(id, entry);
-            this._playersSection.addMenuItem(sub);
-            this._updatePlayer(id);
+            label = sub.label;
+            menu.addMenuItem(sub);
+            menu = sub.menu;
         }
+
+        // Steuerleiste
+        const controls = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        const box = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER, style_class: 'home-hub-controls'});
+        let playBtn = null;
+        for (const [icon, fn, name] of [
+            ['media-skip-backward-symbolic', () => this._ma.previous(id), 'Zurück'],
+            ['media-playback-start-symbolic', () => this._ma.playPause(id), 'Abspielen/Pause'],
+            ['media-skip-forward-symbolic', () => this._ma.next(id), 'Weiter'],
+        ]) {
+            const btn = new St.Button({
+                child: new St.Icon({icon_name: icon}),
+                style_class: 'button home-hub-button',
+                can_focus: true,
+                accessible_name: name,
+            });
+            btn.connect('clicked', () => this._call(fn()));
+            box.add_child(btn);
+            playBtn ??= icon === 'media-playback-start-symbolic' ? btn : null;
+        }
+        controls.add_child(box);
+        menu.addMenuItem(controls);
+
+        // Lautstärke
+        const volItem = new PopupMenu.PopupBaseMenuItem({activate: false});
+        volItem.add_child(new St.Icon({icon_name: 'audio-volume-medium-symbolic', style_class: 'popup-menu-icon'}));
+        const slider = new Slider(0);
+        slider.x_expand = true;
+        volItem.add_child(slider);
+        menu.addMenuItem(volItem);
+
+        const entry = {label, slider, playBtn, volTimeout: 0, updating: false};
+        slider.connect('notify::value', () => {
+            if (entry.updating)
+                return;
+            // Entprellen, damit nicht jeder Pixel einen Dienstaufruf auslöst
+            if (entry.volTimeout)
+                this._removeTimeout(entry.volTimeout);
+            entry.volTimeout = this._addTimeout(200, () => {
+                entry.volTimeout = 0;
+                this._call(this._ma.setVolume(id, slider.value));
+            });
+        });
+
+        this._players.set(id, entry);
+        this._updatePlayer(id);
     }
 
     _updatePlayer(id) {
@@ -186,36 +362,22 @@ class HomeHubIndicator extends PanelMenu.Button {
         if (!entry)
             return;
         const s = this._states.get(id);
-        const a = s?.attributes ?? {};
-        const name = a.friendly_name ?? id;
-        const nowPlaying = [a.media_title, a.media_artist].filter(Boolean).join(' – ');
+        entry.label.text = entities.playerLabel(s, id, this._playerNames?.get(id));
+        entry.playBtn.child.icon_name = entities.playButtonIcon(s);
 
-        entry.sub.label.text = nowPlaying && s?.state === 'playing'
-            ? `${name}: ${nowPlaying}`
-            : `${name} (${STATE_DE[s?.state] ?? s?.state ?? '?'})`;
-
-        entry.playBtn.child.icon_name = s?.state === 'playing'
-            ? 'media-playback-pause-symbolic'
-            : 'media-playback-start-symbolic';
-
-        if (typeof a.volume_level === 'number' && !entry.volTimeout) {
+        const volume = s?.attributes?.volume_level;
+        if (typeof volume === 'number' && !entry.volTimeout) {
             entry.updating = true;
-            entry.slider.value = a.volume_level;
+            entry.slider.value = volume;
             entry.updating = false;
         }
         this._updateSearchHint();
     }
 
-    // Ziel für Suchergebnisse: spielender Player, sonst der erste
-    _targetPlayer() {
-        const ids = [...this._ma.playerIds];
-        return ids.find(id => this._states.get(id)?.state === 'playing') ?? ids[0] ?? null;
-    }
-
     // --- Suche ---------------------------------------------------------
 
     _buildSearch() {
-        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        this._searchItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         this._entry = new St.Entry({
             hint_text: 'Musik, Radio, Hörbücher, Podcasts …',
             can_focus: true,
@@ -223,8 +385,8 @@ class HomeHubIndicator extends PanelMenu.Button {
             style_class: 'home-hub-search',
         });
         this._entry.clutter_text.connect('activate', () => this._search(this._entry.get_text()));
-        item.add_child(this._entry);
-        this.menu.addMenuItem(item);
+        this._searchItem.add_child(this._entry);
+        this.menu.addMenuItem(this._searchItem);
 
         this._results = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._results);
@@ -235,8 +397,13 @@ class HomeHubIndicator extends PanelMenu.Button {
         });
     }
 
+    _setSearchVisible(visible) {
+        this._searchTitle.visible = visible;
+        this._searchItem.visible = visible;
+    }
+
     _updateSearchHint() {
-        const target = this._targetPlayer();
+        const target = entities.targetPlayer(this._ma.playerIds, this._states);
         const name = this._states.get(target)?.attributes?.friendly_name;
         this._entry.hint_text = name
             ? `Suchen & abspielen auf ${name} …`
@@ -261,9 +428,9 @@ class HomeHubIndicator extends PanelMenu.Button {
                 const label = it.subtitle ? `${it.name} – ${it.subtitle}` : it.name;
                 const row = new PopupMenu.PopupImageMenuItem(label, TYPE_ICONS[it.type] ?? 'audio-x-generic-symbolic');
                 row.connect('activate', () => {
-                    const target = this._targetPlayer();
+                    const target = entities.targetPlayer(this._ma.playerIds, this._states);
                     if (target)
-                        this._ma.play(target, it).catch(e => this._notifyError(e));
+                        this._call(this._ma.play(target, it));
                 });
                 this._results.addMenuItem(row);
             }
@@ -276,8 +443,8 @@ class HomeHubIndicator extends PanelMenu.Button {
     // --- Hilfen --------------------------------------------------------
 
     _notifyError(e) {
-        logError(e, 'Home Hub');
-        this.setStatus(`Fehler: ${e.message}`);
+        console.error('Home Hub:', e);
+        this.setStatus(`Fehler: ${describeError(e)}`);
     }
 
     _addTimeout(ms, fn) {
@@ -291,8 +458,8 @@ class HomeHubIndicator extends PanelMenu.Button {
     }
 
     _removeTimeout(id) {
-        GLib.source_remove(id);
-        this._timeouts.delete(id);
+        if (this._timeouts.delete(id))
+            GLib.source_remove(id);
     }
 
     destroy() {

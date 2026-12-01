@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Installiert Home Hub als Symlink, damit Änderungen im Repo direkt greifen.
+# Installiert Home Hub für diesen Benutzer.
+#
+#   ./install.sh          gepackt installieren (empfohlen, siehe build.sh install)
+#   ./install.sh --dev    als Symlink aufs Repo – nur zum Entwickeln
+#
 # Kann beliebig oft erneut ausgeführt werden.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UUID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uuid"])' "$DIR/extension/metadata.json")"
-EXT_LINK="$HOME/.local/share/gnome-shell/extensions/$UUID"
+TARGET="$HOME/.local/share/gnome-shell/extensions/$UUID"
+unset GSETTINGS_SCHEMA_DIR
 
 echo "→ Abhängigkeit prüfen (libsecret-Typelib)"
 if ! gjs -c "imports.gi.versions.Secret = '1'; imports.gi.Secret" 2>/dev/null; then
@@ -14,14 +19,23 @@ if ! gjs -c "imports.gi.versions.Secret = '1'; imports.gi.Secret" 2>/dev/null; t
     exit 1
 fi
 
+if [[ "${1:-}" != "--dev" ]]; then
+    exec "$DIR/build.sh" install
+fi
+
 echo "→ Einstellungs-Schema kompilieren"
 glib-compile-schemas "$DIR/extension/schemas"
 
-echo "→ Extension verlinken: $EXT_LINK"
-mkdir -p "$(dirname "$EXT_LINK")"
-ln -sfn "$DIR/extension" "$EXT_LINK"
+if [[ -e "$TARGET" && ! -L "$TARGET" ]]; then
+    echo "  $TARGET ist eine gepackte Installation – erst ./uninstall.sh" >&2
+    exit 1
+fi
+echo "→ Extension verlinken: $TARGET"
+mkdir -p "$(dirname "$TARGET")"
+ln -sfn "$DIR/extension" "$TARGET"
 
 echo
-echo "Fertig. Unter Wayland einmal ab- und anmelden, dann:"
+echo "Fertig (Entwicklungsmodus). Unter Wayland einmal ab- und anmelden, dann:"
 echo "  gnome-extensions enable $UUID"
 echo "  gnome-extensions prefs $UUID"
+echo "Zum Testen ohne Abmelden: tools/devshell.sh"

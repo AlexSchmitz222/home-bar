@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
 // Music Assistant über die Home-Assistant-Integration ansprechen.
 // Vorteil: ein Login (HA-Token), eine Verbindung, kein separater MA-Port nötig.
-const SEARCH_TYPES = [
+// Desktop-neutral: braucht nur ein Objekt mit callService() (HAConnection).
+
+export const SEARCH_TYPES = [
     ['tracks', 'track'],
     ['albums', 'album'],
     ['artists', 'artist'],
@@ -11,6 +14,45 @@ const SEARCH_TYPES = [
     ['podcasts', 'podcast'],
 ];
 
+export const NOT_SET_UP =
+    'Music Assistant ist in Home Assistant nicht eingerichtet ' +
+    '(Einstellungen → Geräte & Dienste → Integration „Music Assistant“ hinzufügen)';
+/** Fürs Menü: kurz, damit das Popup nicht bildschirmbreit wird. */
+export const NOT_SET_UP_SHORT = 'Music Assistant in Home Assistant nicht eingerichtet';
+
+/** MA-Player = media_player-Einträge der Plattform music_assistant (ohne deaktivierte). */
+export function findPlayers(entityRegistry) {
+    return entityRegistry
+        .filter(e => e.platform === 'music_assistant' && e.entity_id.startsWith('media_player.') &&
+            !e.disabled_by)
+        .map(e => e.entity_id);
+}
+
+/** Config-Entry-ID für die Suche: bevorzugt ein geladener Eintrag. */
+export function findEntryId(configEntries) {
+    const entries = (configEntries ?? []).filter(e => e.domain === undefined || e.domain === 'music_assistant');
+    return entries.find(e => e.state === 'loaded')?.entry_id ?? entries[0]?.entry_id ?? null;
+}
+
+/** Antwort von music_assistant.search → flache Liste {type, name, subtitle, uri}. */
+export function parseSearchResponse(res) {
+    const r = res?.response ?? {};
+    const out = [];
+    for (const [key, type] of SEARCH_TYPES) {
+        for (const item of r[key] ?? []) {
+            if (!item?.uri)
+                continue;
+            out.push({
+                type,
+                name: item.name ?? '?',
+                subtitle: (item.artists ?? []).map(a => a.name).filter(Boolean).join(', '),
+                uri: item.uri,
+            });
+        }
+    }
+    return out;
+}
+
 export class MusicAssistant {
     constructor(ha) {
         this._ha = ha;
@@ -18,16 +60,10 @@ export class MusicAssistant {
         this.playerIds = new Set();
     }
 
-    // Findet alle Music-Assistant-Player und die Config-Entry-ID (für die Suche nötig).
-    async init() {
-        const [registry, entries] = await Promise.all([
-            this._ha.getEntityRegistry(),
-            this._ha.getConfigEntries('music_assistant'),
-        ]);
-        this.playerIds = new Set(registry
-            .filter(e => e.platform === 'music_assistant' && e.entity_id.startsWith('media_player.'))
-            .map(e => e.entity_id));
-        this._entryId = entries.find(e => e.state === 'loaded')?.entry_id ?? entries[0]?.entry_id ?? null;
+    /** Aus bereits geladenen Daten (siehe loadSnapshot in home.js) übernehmen. */
+    init({entityRegistry, maEntries}) {
+        this.playerIds = new Set(findPlayers(entityRegistry));
+        this._entryId = findEntryId(maEntries);
     }
 
     get available() {
@@ -73,7 +109,7 @@ export class MusicAssistant {
 
     async search(query, limit = 5) {
         if (!this._entryId)
-            throw new Error('Music Assistant nicht in Home Assistant gefunden');
+            throw new Error(NOT_SET_UP);
         const res = await this._ha.callService('music_assistant', 'search', {
             data: {
                 config_entry_id: this._entryId,
@@ -83,19 +119,7 @@ export class MusicAssistant {
             },
             returnResponse: true,
         });
-        const r = res?.response ?? {};
-        const out = [];
-        for (const [key, type] of SEARCH_TYPES) {
-            for (const item of r[key] ?? []) {
-                out.push({
-                    type,
-                    name: item.name,
-                    subtitle: (item.artists ?? []).map(a => a.name).join(', '),
-                    uri: item.uri,
-                });
-            }
-        }
-        return out;
+        return parseSearchResponse(res);
     }
 
     // enqueue: 'play' | 'replace' | 'next' | 'add'

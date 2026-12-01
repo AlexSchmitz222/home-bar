@@ -19,37 +19,63 @@ Deshalb gilt für jede Änderung:
 - UI-Texte und Kommentare auf **Deutsch**, Code-Bezeichner auf Englisch.
 - Jede Datei beginnt mit `// SPDX-License-Identifier: GPL-2.0-or-later`.
 - `lib/prefsUi.js` darf **keine** `resource:///`-Importe haben, damit `tests/prefs_smoke.js` läuft.
+- `lib/core/` ist desktop-neutral: **keine** `gi://`- oder `resource://`-Importe. Entscheidungen,
+  Regeln, Texte und Protokoll gehören dorthin und werden in `tests/core.test.mjs` mit node getestet.
+  Plattformzugriffe laufen über dünne Adapter in `lib/platform/` (Soup/GLib, libsecret).
 - Muster aus emoji-everywhere wiederverwenden: `choose()` (durchsuchbarer Dialog),
   `dynamicRows()` (Gruppe neu aufbauen bei Settings-Änderung), `iconButton()`.
 - Alle Timeouts/Signale in `disable()` bzw. `destroy()` aufräumen (EGO-Review-Regeln).
 - Keine synchronen Netzwerk- oder Keyring-Aufrufe im Shell-Prozess.
-- Der `HAClient` erbt von `Signals.EventEmitter` – deshalb heißen seine Methoden
-  `start()`/`stop()` statt `connect()`/`disconnect()`.
+- `HAConnection` (`lib/core/haConnection.js`) erbt vom eigenen `Emitter` (`on()`/`off()`/`offAll()`),
+  nicht von `Signals.EventEmitter` – so nutzen Shell **und** Einstellungen dieselbe Verbindung.
+  Socket und Timer werden eingesteckt (`lib/platform/glib.js` → `createConnection()`).
 
 ## Architektur
 
-- Eine WebSocket-Verbindung zu Home Assistant (`lib/haClient.js`).
+- Eine WebSocket-Verbindung zu Home Assistant (`lib/core/haConnection.js` + Adapter `lib/platform/glib.js`).
+  Auch „Verbindung testen“ in den Einstellungen geht darüber (nicht über REST), damit der Test
+  denselben Weg prüft wie die Extension.
+- Nach `ready` lädt `lib/core/home.js` einen Gesamtstand (States, Entity-/Device-/Area-Registry,
+  MA-Config-Eintrag). Registry-Befehle brauchen einen Admin-Token; fehlen Rechte, gibt es Warnungen
+  statt eines Abbruchs.
+- Räume (`lib/core/areas.js`): Bereich der Entität, sonst der ihres Geräts; nur sichtbare
+  Entitäten (nicht deaktiviert/versteckt, keine Konfig/Diagnose). `hidden-areas` blendet aus.
 - Music Assistant **über die HA-Integration**: `music_assistant.search` (mit
   `return_response`), `music_assistant.play_media`, `media_player.*`.
   MA-Player = Entity-Registry-Einträge mit `platform == "music_assistant"`.
 - Die direkte MA-API (Port 8095) erst einbauen, wenn etwas über HA nicht geht
   (z. B. Warteschlange bearbeiten).
-- Token im Schlüsselbund (`lib/secret.js`); Änderung signalisiert `token-serial` in GSettings.
+- Token im Schlüsselbund (`lib/platform/secret.js`); Änderung signalisiert `token-serial` in GSettings.
+- Soup begrenzt WebSocket-Nachrichten auf 128 KiB – `max_incoming_payload_size` muss hochgesetzt
+  bleiben, sonst scheitert `get_states` bei echten Installationen.
 
 ## Testen
 
 ```bash
-GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=extension/schemas gjs -m tests/prefs_smoke.js
-dbus-run-session gnome-shell --devkit          # Extension in verschachtelter Shell
-journalctl -f -o cat /usr/bin/gnome-shell
+./build.sh test                 # node --test tests/  +  Smoke-Test der Einstellungen
+tools/devshell.sh               # verschachtelte Shell, abgeschottet (eigener Bus, dconf, Schlüsselbund)
+HOME_HUB_DEBUG=open tools/devshell.sh   # Menü nach dem Laden aufklappen …
+source ~/.cache/home-hub-devshell/env && gjs -m tools/screenshot.js /tmp/menu.png   # … und ansehen
+tools/devshell.sh --reset       # Testzustand (inkl. Test-Schlüsselbund mit Token) löschen
+```
+
+`tools/devshell.sh` braucht `mutter-dev-bin` (liefert `/usr/libexec/mutter-devkit`). Es setzt
+`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_RUNTIME_DIR` **vor** `dbus-run-session` um – sonst schreiben
+per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung. Das Log steht in
+`~/.cache/home-hub-devshell/shell.log`; `HOME_HUB_DEBUG` schreibt dort nur Zusammenfassungen.
+
+## Installieren / Release
+
+```bash
+./build.sh install    # testen, packen, gnome-extensions install --force (ersetzt Dev-Symlink)
+./build.sh release    # releases/<uuid>-v<version>.shell-extension.zip – vorher "version" hochzählen
 ```
 
 ## Roadmap (in dieser Reihenfolge)
 
-1. **Erstinstallation durchspielen** und alle Fehler beheben, die beim echten Lauf
-   gegen Home Assistant auftauchen (Gerüst ist ungetestet gegen eine echte Instanz).
-2. **Räume:** `config/area_registry/list` + `area_id` aus der Entity-/Device-Registry laden,
-   Menü nach Räumen gliedern (Licht + Musik pro Raum). In den Einstellungen Räume ein-/ausblenden.
+1. ~~**Erstinstallation durchspielen**~~ – erledigt (v1, getestet gegen HA 2026.11.1).
+2. ~~**Räume**~~ – erledigt: Abschnitt „Räume“ im Menü (Ein-Klick-Licht pro Raum, Lichter und
+   MA-Player im Untermenü), Ein-/Ausblenden in den Einstellungen.
 3. **Quick Settings:** Für den Lieblingsraum ein `QuickMenuToggle` (wie in emoji-everywhere),
    Klick = Licht an/aus, Menü = Lautstärke + Szenen.
 4. **Gruppieren:** Im Player-Untermenü Schalter für andere Player derselben Familie → `join`/`unjoin`.

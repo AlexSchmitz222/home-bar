@@ -1,34 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Einstellungsfenster. Absichtlich ohne resource:///-Importe, damit es sich
-// auch außerhalb von gnome-extensions testen lässt (siehe tests/prefs_smoke.js).
+// Einstellungsfenster (GTK/Adwaita-Oberfläche). Absichtlich ohne resource:///-Importe,
+// damit es sich auch außerhalb von gnome-extensions testen lässt (tests/prefs_smoke.js).
+// Logik kommt aus lib/core/, Netzwerk und Schlüsselbund aus lib/platform/.
 //
-// Grundsatz: nichts abtippen müssen. Favoriten werden aus einer durchsuchbaren
-// Liste der echten Home-Assistant-Entitäten gewählt, nicht als Entity-ID eingetippt.
+// Grundsatz: nichts abtippen müssen. Favoriten und Räume werden aus Listen der
+// echten Home-Assistant-Daten gewählt, nicht als ID eingetippt.
 import Adw from 'gi://Adw';
-import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
-import Soup from 'gi://Soup?version=3.0';
 
-import {lookupToken, storeToken, clearToken} from './secret.js';
-
-// Domains, die im Menü sinnvoll sind (schalten, auslösen oder anzeigen)
-const DOMAIN_ICONS = {
-    light: 'display-brightness-symbolic',
-    switch: 'system-shutdown-symbolic',
-    fan: 'weather-windy-symbolic',
-    input_boolean: 'object-select-symbolic',
-    scene: 'starred-symbolic',
-    script: 'media-playback-start-symbolic',
-    automation: 'emblem-system-symbolic',
-    sensor: 'utilities-system-monitor-symbolic',
-    binary_sensor: 'dialog-information-symbolic',
-    climate: 'weather-clear-symbolic',
-};
+import * as entities from './core/entities.js';
+import * as areas from './core/areas.js';
+import {connectOnce, normalizeBaseUrl} from './core/haConnection.js';
+import {describeError} from './core/errors.js';
+import {loadSnapshot, snapshotSummary} from './core/home.js';
+import {findEntryId, findPlayers} from './core/musicAssistant.js';
+import {createConnection, schedule} from './platform/glib.js';
+import {lookupToken, storeToken, clearToken} from './platform/secret.js';
 
 // ---------------------------------------------------------------- Helfer
-
-const domainOf = id => id.split('.')[0];
 
 function iconButton(iconName, tooltip, onClick) {
     const b = new Gtk.Button({
@@ -39,34 +29,15 @@ function iconButton(iconName, tooltip, onClick) {
     return b;
 }
 
-/** Alle Zustände per REST holen (für die Auswahlliste und Anzeigenamen). */
-function fetchStates(baseUrl, token) {
-    return new Promise((resolve, reject) => {
-        let msg;
-        try {
-            msg = Soup.Message.new('GET', `${baseUrl.replace(/\/+$/, '')}/api/states`);
-        } catch {
-            msg = null;
-        }
-        if (!msg) {
-            reject(new Error('Ungültige URL'));
-            return;
-        }
-        msg.request_headers.append('Authorization', `Bearer ${token}`);
-        const session = new Soup.Session({timeout: 10});
-        session.send_and_read_async(msg, GLib.PRIORITY_DEFAULT, null, (s, res) => {
-            try {
-                const bytes = s.send_and_read_finish(res);
-                if (msg.status_code === 401)
-                    throw new Error('Token ungültig');
-                if (msg.status_code !== 200)
-                    throw new Error(`HTTP ${msg.status_code}`);
-                resolve(JSON.parse(new TextDecoder().decode(bytes.toArray())));
-            } catch (e) {
-                reject(e);
-            }
-        });
-    });
+/** Einmal verbinden, alles Nötige laden, wieder trennen – derselbe Weg wie die Extension. */
+async function fetchHome(baseUrl, token) {
+    const conn = createConnection(baseUrl, token);
+    await connectOnce(conn, schedule);
+    try {
+        return await loadSnapshot(conn);
+    } finally {
+        conn.stop();
+    }
 }
 
 /** Durchsuchbare Auswahlliste als Dialog. items: [{id, title, subtitle, icon}] */
@@ -138,25 +109,36 @@ export function buildPreferences(window, settings) {
     window.search_enabled = false;
     const toast = title => window.add_toast?.(new Adw.Toast({title}));
 
-    // Zustände aus HA, gefüllt nach erfolgreichem Verbindungstest/Laden
+    // Daten aus HA, gefüllt nach erfolgreichem Verbindungstest
     let states = new Map();
+    let rooms = [];
+    let areaOfEntity = new Map();
     let refreshFavorites = () => {};
+    let refreshRooms = () => {};
 
-    async function loadStates() {
+    const areaNameOf = id => rooms.find(r => r.id === areaOfEntity.get(id))?.name ?? null;
+
+    async function load() {
         const token = await lookupToken().catch(() => null);
         if (!token)
             throw new Error('Kein Token gespeichert');
-        const list = await fetchStates(settings.get_string('server-url'), token);
-        states = new Map(list.map(s => [s.entity_id, s]));
+        const snap = await fetchHome(settings.get_string('server-url'), token);
+        const playerIds = new Set(findPlayers(snap.entityRegistry));
+        states = new Map(snap.states.map(s => [s.entity_id, s]));
+        rooms = areas.listRooms({...snap, playerIds, states}); // alle Bereiche, auch leere
+        // Raum jeder Entität (nicht nur Licht/Player) – für die Favoriten-Unterzeilen
+        areaOfEntity = areas.entityAreaMap(snap.entityRegistry, snap.deviceRegistry);
         refreshFavorites();
-        return list.length;
+        refreshRooms();
+        const maAvailable = findEntryId(snap.maEntries) !== null;
+        return [snapshotSummary(snap, maAvailable, playerIds.size), ...snap.warnings].join('\n');
     }
 
     // ------------------------------------------------ Seite: Verbindung
     const connPage = new Adw.PreferencesPage({title: 'Verbindung', icon_name: 'network-server-symbolic'});
     window.add(connPage);
 
-    const status = new Adw.ActionRow({title: 'Status', subtitle: 'Noch nicht geprüft'});
+    const status = new Adw.ActionRow({title: 'Status', subtitle: 'Noch nicht geprüft', subtitle_lines: 0});
     const statusIcon = new Gtk.Image({icon_name: 'dialog-question-symbolic'});
     status.add_prefix(statusIcon);
     const setStatus = (ok, text) => {
@@ -165,11 +147,11 @@ export function buildPreferences(window, settings) {
     };
     const test = async () => {
         status.subtitle = 'Prüfe …';
+        statusIcon.icon_name = 'content-loading-symbolic';
         try {
-            const n = await loadStates();
-            setStatus(true, `Verbunden, ${n} Entitäten`);
+            setStatus(true, await load());
         } catch (e) {
-            setStatus(false, e.message);
+            setStatus(false, describeError(e));
         }
     };
     status.add_suffix(iconButton('view-refresh-symbolic', 'Verbindung testen', test));
@@ -189,7 +171,13 @@ export function buildPreferences(window, settings) {
         title: 'Server-URL', text: settings.get_string('server-url'), show_apply_button: true,
     });
     url.connect('apply', () => {
-        settings.set_string('server-url', url.text.trim());
+        const normalized = normalizeBaseUrl(url.text);
+        if (!normalized) {
+            setStatus(false, 'Ungültige URL – Beispiel: http://homeassistant.local:8123');
+            return;
+        }
+        url.text = normalized;
+        settings.set_string('server-url', normalized);
         test();
     });
     ha.add(url);
@@ -197,8 +185,11 @@ export function buildPreferences(window, settings) {
     const tokenTitle = saved => saved ? 'Zugriffstoken (gespeichert)' : 'Zugriffstoken';
     const token = new Adw.PasswordEntryRow({title: tokenTitle(false), show_apply_button: true});
     token.connect('apply', async () => {
+        const value = token.text.trim();
+        if (!value)
+            return;
         try {
-            await storeToken(token.text.trim());
+            await storeToken(value);
             token.text = '';
             token.title = tokenTitle(true);
             settings.set_int('token-serial', settings.get_int('token-serial') + 1);
@@ -223,6 +214,47 @@ export function buildPreferences(window, settings) {
     const menuPage = new Adw.PreferencesPage({title: 'Menü', icon_name: 'view-list-symbolic'});
     window.add(menuPage);
 
+    // Räume: ein Schalter pro Raum, nichts abtippen
+    const roomGroup = new Adw.PreferencesGroup({
+        title: 'Räume',
+        description: 'Räume aus Home Assistant mit ihren Lichtern und Music-Assistant-Playern. ' +
+            'Ausgeschaltete Räume erscheinen nicht im Menü.',
+    });
+    menuPage.add(roomGroup);
+    let roomRows = [];
+    refreshRooms = () => {
+        roomRows.forEach(r => roomGroup.remove(r));
+        const shown = rooms.filter(r => !areas.isEmptyRoom(r));
+        const empty = rooms.length - shown.length;
+        const hidden = settings.get_strv('hidden-areas');
+        roomRows = shown.map(room => {
+            const row = new Adw.SwitchRow({
+                title: room.name, subtitle: areas.roomContents(room), use_markup: false,
+                active: !hidden.includes(room.id),
+            });
+            row.connect('notify::active', () => {
+                const list = entities.without(settings.get_strv('hidden-areas'), room.id);
+                settings.set_strv('hidden-areas', row.active ? list : [...list, room.id]);
+            });
+            return row;
+        });
+        if (!rooms.length) {
+            const row = new Adw.ActionRow({
+                title: 'Noch keine Räume geladen',
+                subtitle: 'Werden nach dem Verbindungstest angezeigt',
+            });
+            row.add_suffix(iconButton('view-refresh-symbolic', 'Laden', test));
+            roomRows.push(row);
+        } else if (empty) {
+            roomRows.push(new Adw.ActionRow({
+                title: `${empty} weitere Räume ohne Lichter oder Player`,
+                subtitle: 'Werden im Menü nicht angezeigt', sensitive: false,
+            }));
+        }
+        roomRows.forEach(r => roomGroup.add(r));
+    };
+    refreshRooms();
+
     const favGroup = new Adw.PreferencesGroup({
         title: 'Geräte',
         description: 'Diese Entitäten erscheinen im Panel-Menü – in dieser Reihenfolge.',
@@ -235,21 +267,20 @@ export function buildPreferences(window, settings) {
         const favs = settings.get_strv('favorite-entities');
         const rows = favs.map((id, i) => {
             const s = states.get(id);
+            const area = areaNameOf(id);
             const row = new Adw.ActionRow({
-                title: s?.attributes?.friendly_name ?? id,
-                subtitle: s ? id : `${id} · noch nicht geladen`,
+                title: entities.friendlyName(s, id),
+                subtitle: s ? [area, id].filter(Boolean).join(' · ') : `${id} · noch nicht geladen`,
                 use_markup: false,
             });
-            row.add_prefix(new Gtk.Image({icon_name: DOMAIN_ICONS[domainOf(id)] ?? 'emblem-system-symbolic'}));
-            const up = iconButton('go-up-symbolic', 'Nach oben', () => {
-                const l = [...favs];
-                [l[i - 1], l[i]] = [l[i], l[i - 1]];
-                setFavorites(l);
-            });
+            row.add_prefix(new Gtk.Image({
+                icon_name: entities.DOMAIN_ICONS[entities.domainOf(id)] ?? 'emblem-system-symbolic',
+            }));
+            const up = iconButton('go-up-symbolic', 'Nach oben', () => setFavorites(entities.moveUp(favs, i)));
             up.sensitive = i > 0;
             row.add_suffix(up);
             row.add_suffix(iconButton('user-trash-symbolic', 'Entfernen',
-                () => setFavorites(favs.filter(f => f !== id))));
+                () => setFavorites(entities.without(favs, id))));
             return row;
         });
 
@@ -257,22 +288,14 @@ export function buildPreferences(window, settings) {
         add.connect('activated', async () => {
             if (!states.size) {
                 try {
-                    await loadStates();
+                    await load();
                 } catch (e) {
-                    toast(`Entitäten nicht ladbar: ${e.message}`);
+                    toast(`Entitäten nicht ladbar: ${describeError(e)}`);
                     return;
                 }
             }
-            const items = [...states.values()]
-                .filter(s => domainOf(s.entity_id) in DOMAIN_ICONS && !favs.includes(s.entity_id))
-                .map(s => ({
-                    id: s.entity_id,
-                    title: s.attributes?.friendly_name ?? s.entity_id,
-                    subtitle: s.entity_id,
-                    icon: DOMAIN_ICONS[domainOf(s.entity_id)],
-                }))
-                .sort((a, b) => a.title.localeCompare(b.title, 'de'));
-            choose(window, 'Gerät hinzufügen', items, it => setFavorites([...favs, it.id]));
+            choose(window, 'Gerät hinzufügen', entities.pickableEntities(states.values(), favs, areaNameOf),
+                it => setFavorites([...favs, it.id]));
         });
         rows.push(add);
         return rows;

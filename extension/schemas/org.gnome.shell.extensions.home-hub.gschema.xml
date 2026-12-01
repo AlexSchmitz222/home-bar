@@ -9,6 +9,10 @@
       <default>[]</default>
       <summary>Entitäten, die im Menü unter „Geräte“ erscheinen</summary>
     </key>
+    <key name="hidden-areas" type="as">
+      <default>[]</default>
+      <summary>Home-Assistant-Bereiche (area_id), die im Menü ausgeblendet sind</summary>
+    </key>
     <key name="search-limit" type="i">
       <default>5</default>
       <summary>Treffer pro Medientyp bei der Suche</summary>

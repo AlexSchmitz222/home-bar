@@ -22,7 +22,8 @@ const walk = w => {
     }
 };
 walk(win);
-const titles = pages.map(p => p.title);
+// libadwaita legt intern eine Such-Seite ohne Titel an – nur eigene Seiten zählen
+const titles = pages.map(p => p.title).filter(Boolean);
 print('Seiten:', titles.join(', '));
 if (titles.join() !== 'Verbindung,Menü')
     throw new Error('Unerwartete Seiten');

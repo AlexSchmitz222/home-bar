@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Regeln rund um Entitäten: was schaltbar ist, wie etwas beschriftet wird,
+// Favoritenlisten bearbeiten. Desktop-neutral (Icon-Namen sind freedesktop-Namen).
+
+// Domains, die im Menü sinnvoll sind (schalten, auslösen oder anzeigen)
+export const DOMAIN_ICONS = {
+    light: 'display-brightness-symbolic',
+    switch: 'system-shutdown-symbolic',
+    fan: 'weather-windy-symbolic',
+    input_boolean: 'object-select-symbolic',
+    scene: 'starred-symbolic',
+    script: 'media-playback-start-symbolic',
+    automation: 'emblem-system-symbolic',
+    sensor: 'utilities-system-monitor-symbolic',
+    binary_sensor: 'dialog-information-symbolic',
+    climate: 'weather-clear-symbolic',
+};
+
+export const SWITCHABLE = ['light', 'switch', 'fan', 'input_boolean', 'automation', 'script'];
+
+export const STATE_DE = {
+    on: 'an',
+    off: 'aus',
+    playing: 'spielt',
+    paused: 'pausiert',
+    idle: 'bereit',
+    standby: 'Standby',
+    buffering: 'lädt',
+    unavailable: 'nicht erreichbar',
+    unknown: 'unbekannt',
+};
+
+export const domainOf = id => id.split('.')[0];
+
+export const friendlyName = (state, id) => state?.attributes?.friendly_name || id;
+
+export const isOn = state => state?.state === 'on';
+
+export const isUnavailable = state => !state || state.state === 'unavailable';
+
+/** Wie ein Favorit im Menü erscheint: 'switch' | 'scene' | 'sensor' */
+export function deviceKind(id) {
+    const domain = domainOf(id);
+    if (SWITCHABLE.includes(domain))
+        return 'switch';
+    if (domain === 'scene')
+        return 'scene';
+    return 'sensor';
+}
+
+/** „Temperatur Bad: 21.5 °C“ – Zustände übersetzt, Einheit angehängt. */
+export function sensorText(state, id) {
+    const name = friendlyName(state, id);
+    if (!state)
+        return `${name}: –`;
+    const unit = state.attributes?.unit_of_measurement ?? '';
+    const value = STATE_DE[state.state] ?? state.state;
+    return `${name}: ${value} ${unit}`.trim();
+}
+
+/**
+ * Anzeigenamen für eine Gruppe (z. B. alle Player): gleiche Namen bekommen den
+ * Entity-Namen angehängt („Wohnzimmer · wohnzimmer_2“), damit man sie in HA findet.
+ */
+export function uniqueNames(ids, states) {
+    const names = new Map([...ids].map(id => [id, friendlyName(states.get(id), id)]));
+    const counts = new Map();
+    for (const n of names.values())
+        counts.set(n, (counts.get(n) ?? 0) + 1);
+    for (const [id, n] of names) {
+        if (counts.get(n) > 1)
+            names.set(id, `${n} · ${id.split('.').slice(1).join('.')}`);
+    }
+    return names;
+}
+
+/** Beschriftung eines Players: läuft etwas, dann Titel – Künstler, sonst der Zustand. */
+export function playerLabel(state, id, displayName = null) {
+    const a = state?.attributes ?? {};
+    const name = displayName ?? friendlyName(state, id);
+    const nowPlaying = [a.media_title, a.media_artist].filter(Boolean).join(' – ');
+    if (nowPlaying && state?.state === 'playing')
+        return `${name}: ${nowPlaying}`;
+    return `${name} (${STATE_DE[state?.state] ?? state?.state ?? '?'})`;
+}
+
+export const playButtonIcon = state => state?.state === 'playing'
+    ? 'media-playback-pause-symbolic'
+    : 'media-playback-start-symbolic';
+
+/** Ziel für Suchergebnisse: spielender Player, sonst der erste. */
+export function targetPlayer(playerIds, states) {
+    const ids = [...playerIds];
+    return ids.find(id => states.get(id)?.state === 'playing') ?? ids[0] ?? null;
+}
+
+/**
+ * Auswahlliste „Gerät hinzufügen“: nur sinnvolle Domains, ohne bereits gewählte,
+ * alphabetisch; areaNameOf(entityId) liefert optional den Raum für die Unterzeile.
+ */
+export function pickableEntities(states, favorites, areaNameOf = () => null) {
+    return [...states]
+        .filter(s => domainOf(s.entity_id) in DOMAIN_ICONS && !favorites.includes(s.entity_id))
+        .map(s => {
+            const area = areaNameOf(s.entity_id);
+            return {
+                id: s.entity_id,
+                title: friendlyName(s, s.entity_id),
+                subtitle: area ? `${area} · ${s.entity_id}` : s.entity_id,
+                icon: DOMAIN_ICONS[domainOf(s.entity_id)],
+            };
+        })
+        .sort((a, b) => a.title.localeCompare(b.title, 'de'));
+}
+
+/** Eintrag i eine Position nach oben schieben (neue Liste). */
+export function moveUp(list, i) {
+    if (i <= 0 || i >= list.length)
+        return [...list];
+    const l = [...list];
+    [l[i - 1], l[i]] = [l[i], l[i - 1]];
+    return l;
+}
+
+export const without = (list, item) => list.filter(x => x !== item);

@@ -3,6 +3,8 @@
 Home Assistant und Music Assistant direkt im GNOME-Panel: Licht schalten, Szenen
 auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 
+- **Räume:** Lichter und Lautsprecher nach Home-Assistant-Bereichen. Ein Klick schaltet
+  das Licht eines ganzen Raums, Räume lassen sich in den Einstellungen ausblenden.
 - **Geräte:** Favoriten aus einer durchsuchbaren Liste wählen, nichts abtippen.
   Lichter und Schalter umschalten, Szenen auslösen, Sensoren anzeigen.
 - **Musik:** Alle Music-Assistant-Player mit Titel, Play/Pause, Vor/Zurück, Lautstärke.
@@ -13,8 +15,16 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 
 ## Installation
 
+Aus der Release-ZIP (ohne Repo-Checkout):
+
 ```bash
-./install.sh     # verlinkt die Extension, Änderungen im Repo greifen sofort
+gnome-extensions install --force releases/home-hub@alexschmitz222.github.io-v1.shell-extension.zip
+```
+
+Oder aus dem Repo (testet, packt und installiert):
+
+```bash
+./install.sh          # = ./build.sh install
 ./uninstall.sh
 ```
 
@@ -27,24 +37,35 @@ gnome-extensions prefs home-hub@alexschmitz222.github.io
 
 In den Einstellungen URL und Token eintragen. Den Token erstellst du in
 Home Assistant unter Profil → Sicherheit → *Langlebige Zugriffstoken*.
+Für Räume und Music-Assistant-Player braucht der Token Admin-Rechte (Registry-Zugriff);
+ohne sie funktionieren Favoriten und Status trotzdem.
 
 ## Aufbau
 
 ```
 extension/                GNOME-Shell-Extension (GNOME 49/50)
-  extension.js              Lebenszyklus: Token holen, verbinden, Indicator anlegen
+  extension.js              Lebenszyklus: Token holen, verbinden, Menü anlegen
   prefs.js                  dünner Einstieg → lib/prefsUi.js
-  lib/haClient.js           HA-WebSocket: Auth, Requests per ID, state_changed, Reconnect
-  lib/musicAssistant.js     Music Assistant über die HA-Integration
-  lib/secret.js             Token im Schlüsselbund (libsecret)
+  lib/core/                 desktop-neutraler Kern (keine gi://-Importe, mit node getestet)
+    haConnection.js           HA-WebSocket-Protokoll: Auth, Requests, Reconnect, URL-Prüfung
+    home.js                   Gesamtstand laden (States, Registries, MA-Eintrag)
+    areas.js                  Räume: Lichter/Player Bereichen zuordnen, Ein-Klick-Logik
+    entities.js               Beschriftungen, schaltbare Domains, Favoritenlisten
+    musicAssistant.js         Music Assistant über die HA-Integration
+    errors.js, emitter.js     deutsche Fehlertexte, Ereignis-Verteiler
+  lib/platform/             dünne Adapter: glib.js (Soup-WebSocket, Timer), secret.js (libsecret)
   lib/prefsUi.js            Einstellungsfenster (ohne resource:///-Importe, testbar)
-  ui/indicator.js           Panel-Menü: Geräte, Player, Suche
+  ui/indicator.js           Panel-Menü: Räume, Geräte, Player, Suche
   schemas/                  GSettings-Schema
-tests/
-  prefs_smoke.js
+tests/                      core.test.mjs (node), prefs_smoke.js (gjs)
+tools/                      devshell.sh (abgeschottete Test-Shell), screenshot.js
+build.sh                    pack | install | release | test
+releases/                   fertige Stände als ZIP
 ```
 
-**Architektur:** Alles läuft über *eine* WebSocket-Verbindung zu Home Assistant.
+**Architektur:** Alles läuft über *eine* WebSocket-Verbindung zu Home Assistant – auch
+„Verbindung testen“ in den Einstellungen. Die Logik steckt in `lib/core/` ohne
+GNOME-Abhängigkeiten; nur Adapter und Oberfläche sind GNOME-spezifisch.
 Music Assistant wird über die HA-Integration gesteuert (`music_assistant.search`,
 `music_assistant.play_media`, `media_player.*`). Die MA-Player werden über die
 Entity-Registry erkannt (`platform == music_assistant`).
@@ -52,22 +73,23 @@ Entity-Registry erkannt (`platform == music_assistant`).
 ## Entwickeln
 
 ```bash
-# Verschachtelte Shell (GNOME 49+)
-dbus-run-session gnome-shell --devkit
-
-# Logs
-journalctl -f -o cat /usr/bin/gnome-shell     # Extension
-journalctl -f -o cat /usr/bin/gjs             # Einstellungen
-
-# Test
-GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=extension/schemas gjs -m tests/prefs_smoke.js
+./build.sh test                       # Kern (node) + Einstellungen (gjs)
+tools/devshell.sh                     # verschachtelte, abgeschottete Shell (braucht mutter-dev-bin)
+tail -f ~/.cache/home-hub-devshell/shell.log
+./install.sh --dev                    # Symlink aufs Repo, nur zum Entwickeln
 ```
+
+Die Test-Shell hat eigenen Session-Bus, eigene Einstellungen und einen eigenen
+Schlüsselbund unter `~/.cache/home-hub-devshell` (Token dort einmal eintragen;
+`tools/devshell.sh --reset` löscht alles wieder).
 
 ## Bekannte Grenzen
 
+- Music Assistant legt für manche Geräte mehrere Player an; gleiche Namen bekommen im
+  Menü den Entity-Namen angehängt.
 - Sonos- und Cast-Player laufen nur innerhalb ihrer eigenen Familie synchron.
 - Lehnt `music_assistant.search` einen Medientyp ab (ältere MA-Version), ihn in
-  `lib/musicAssistant.js` aus `SEARCH_TYPES` entfernen.
+  `lib/core/musicAssistant.js` aus `SEARCH_TYPES` entfernen.
 
 ## Lizenz
 

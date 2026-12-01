@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Tests für den desktop-neutralen Kern. Start: node --test tests/
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+import {HAConnection, connectOnce, normalizeBaseUrl, websocketUrl} from '../extension/lib/core/haConnection.js';
+import {describeError} from '../extension/lib/core/errors.js';
+import * as ma from '../extension/lib/core/musicAssistant.js';
+import * as entities from '../extension/lib/core/entities.js';
+import * as areas from '../extension/lib/core/areas.js';
+import {loadSnapshot, snapshotSummary} from '../extension/lib/core/home.js';
+
+// ------------------------------------------------------------ Attrappen
+
+/** Timer, die nur auf Zuruf laufen. */
+function fakeClock() {
+    const timers = [];
+    return {
+        timers,
+        schedule(ms, fn) {
+            const t = {ms, fn, active: true};
+            timers.push(t);
+            return () => (t.active = false);
+        },
+        /** Alle aktiven Timer mit genau dieser Dauer auslösen. */
+        fire(ms) {
+            for (const t of timers.filter(x => x.active && x.ms === ms)) {
+                t.active = false;
+                t.fn();
+            }
+        },
+        pending: () => timers.filter(t => t.active).map(t => t.ms),
+    };
+}
+
+/** Socket-Attrappe: zeichnet Gesendetes auf, Server-Antworten per server(). */
+function fakeSockets() {
+    const sockets = [];
+    const openSocket = (url, handlers) => {
+        const s = {url, handlers, sent: [], closed: false};
+        s.send = text => s.sent.push(JSON.parse(text));
+        s.close = () => (s.closed = true);
+        s.server = msg => handlers.onMessage(JSON.stringify(msg));
+        sockets.push(s);
+        return s;
+    };
+    return {sockets, openSocket, last: () => sockets.at(-1)};
+}
+
+function connected(token = 'geheim') {
+    const clock = fakeClock();
+    const net = fakeSockets();
+    const conn = new HAConnection('http://ha.local:8123', {openSocket: net.openSocket, schedule: clock.schedule, token});
+    const events = [];
+    for (const name of ['ready', 'error', 'disconnected', 'auth-invalid', 'state-changed'])
+        conn.on(name, arg => events.push([name, arg]));
+    conn.start();
+    const sock = net.last();
+    sock.server({type: 'auth_required'});
+    sock.server({type: 'auth_ok', ha_version: '2026.11.0'});
+    return {conn, clock, net, sock, events};
+}
+
+const flush = () => new Promise(r => setImmediate(r));
+
+// ------------------------------------------------------------ URL
+
+test('normalizeBaseUrl: Schema ergänzen, Pfade abschneiden, Unsinn ablehnen', () => {
+    assert.equal(normalizeBaseUrl('homeassistant.local:8123'), 'http://homeassistant.local:8123');
+    assert.equal(normalizeBaseUrl(' https://ha.example.org/lovelace/0 '), 'https://ha.example.org');
+    assert.equal(normalizeBaseUrl('http://192.168.1.10:8123/'), 'http://192.168.1.10:8123');
+    assert.equal(normalizeBaseUrl('wss://ha.example.org/api/websocket'), 'https://ha.example.org');
+    assert.equal(normalizeBaseUrl('http://[fd00::1]:8123'), 'http://[fd00::1]:8123');
+    assert.equal(normalizeBaseUrl(''), null);
+    assert.equal(normalizeBaseUrl('ftp://ha'), null);
+    assert.equal(normalizeBaseUrl('http://mit leerzeichen'), null);
+    assert.equal(websocketUrl('https://ha.example.org'), 'wss://ha.example.org/api/websocket');
+    assert.equal(websocketUrl('ha.local:8123'), 'ws://ha.local:8123/api/websocket');
+});
+
+// ------------------------------------------------------------ Verbindung
+
+test('Anmeldung, Abo und Request/Antwort', async () => {
+    const {conn, sock, events} = connected();
+    assert.deepEqual(sock.sent[0], {type: 'auth', access_token: 'geheim'});
+    assert.equal(sock.sent[1].type, 'subscribe_events');
+    assert.deepEqual(events[0], ['ready', '2026.11.0']);
+    assert.ok(conn.ready);
+
+    const p = conn.getStates();
+    const req = sock.sent.at(-1);
+    assert.equal(req.type, 'get_states');
+    sock.server({type: 'result', id: req.id, success: true, result: [{entity_id: 'light.a'}]});
+    assert.deepEqual(await p, [{entity_id: 'light.a'}]);
+
+    const q = conn.callService('light', 'toggle', {target: {entity_id: 'light.a'}});
+    const call = sock.sent.at(-1);
+    assert.deepEqual(call.target, {entity_id: 'light.a'});
+    sock.server({type: 'result', id: call.id, success: false, error: {message: 'Service not found'}});
+    await assert.rejects(q, /Service not found/);
+});
+
+test('Gebündelte Nachrichten (Array) und state_changed', () => {
+    const {sock, events} = connected();
+    sock.server([
+        {type: 'event', event: {event_type: 'state_changed', data: {entity_id: 'light.a'}}},
+        {type: 'event', event: {event_type: 'state_changed', data: {entity_id: 'light.b'}}},
+    ]);
+    assert.deepEqual(events.filter(e => e[0] === 'state-changed').map(e => e[1].entity_id), ['light.a', 'light.b']);
+});
+
+test('Request-Timeout und offene Requests beim Trennen', async () => {
+    const {conn, clock, sock, events} = connected();
+    const slow = conn.getStates();
+    clock.fire(30_000);
+    await assert.rejects(slow, /Zeitüberschreitung/);
+
+    const cut = conn.getEntityRegistry();
+    sock.handlers.onClose();
+    await assert.rejects(cut, /Verbindung getrennt/);
+    assert.ok(events.some(e => e[0] === 'disconnected'));
+    assert.equal(conn.ready, false);
+    await assert.rejects(conn.getStates(), /Nicht verbunden/);
+});
+
+test('Wiederverbinden mit wachsender Pause, Zähler nach Erfolg zurück', () => {
+    const {conn, clock, net, sock, events} = connected();
+    sock.handlers.onClose();
+    assert.deepEqual(clock.pending().filter(ms => ms >= 5000 && ms !== 30_000), [5000]);
+    clock.fire(5000);
+    assert.equal(net.sockets.length, 2);
+    net.last().handlers.onFail(new Error('Could not connect: Connection refused'));
+    assert.match(events.at(-1)[1], /nicht erreichbar.*neuer Versuch in 10 s/);
+    clock.fire(10_000);
+    net.last().server({type: 'auth_ok'});
+    assert.ok(conn.ready);
+    net.last().handlers.onClose();
+    assert.match(events.at(-1)[1], /in 5 s/);
+});
+
+test('Falscher Token: kein Reconnect-Loop', () => {
+    const clock = fakeClock();
+    const net = fakeSockets();
+    const conn = new HAConnection('http://ha', {openSocket: net.openSocket, schedule: clock.schedule, token: 'x'});
+    const events = [];
+    conn.on('auth-invalid', () => events.push('auth-invalid'));
+    conn.on('error', t => events.push(t));
+    conn.start();
+    net.last().server({type: 'auth_invalid', message: 'Invalid access token'});
+    assert.deepEqual(events[0], 'auth-invalid');
+    assert.match(events[1], /Token ungültig/);
+    assert.ok(net.last().closed);
+    assert.deepEqual(clock.pending(), []);
+});
+
+test('Ungültige URL: Fehler statt Socket', () => {
+    const net = fakeSockets();
+    const conn = new HAConnection('ftp://x', {openSocket: net.openSocket, schedule: fakeClock().schedule});
+    const errors = [];
+    conn.on('error', t => errors.push(t));
+    conn.start();
+    assert.equal(net.sockets.length, 0);
+    assert.match(errors[0], /Ungültige URL/);
+});
+
+test('stop(): Socket zu, keine späten Ereignisse alter Sockets', () => {
+    const {conn, clock, sock, events} = connected();
+    conn.stop();
+    assert.ok(sock.closed);
+    assert.equal(events.at(-1)[0], 'disconnected');
+    const before = events.length;
+    sock.handlers.onClose();
+    sock.server({type: 'event', event: {event_type: 'state_changed', data: {}}});
+    assert.equal(events.length, before);
+    assert.deepEqual(clock.pending().filter(ms => ms < 30_000), []);
+});
+
+test('connectOnce: ready → auflösen, Fehler → ablehnen ohne Wiederholungshinweis', async () => {
+    const clock = fakeClock();
+    const net = fakeSockets();
+    const ok = new HAConnection('http://ha', {openSocket: net.openSocket, schedule: clock.schedule, token: 't'});
+    const p = connectOnce(ok, clock.schedule);
+    net.last().server({type: 'auth_ok'});
+    assert.equal(await p, ok);
+
+    const bad = new HAConnection('http://ha', {openSocket: net.openSocket, schedule: clock.schedule, token: 't'});
+    const q = connectOnce(bad, clock.schedule);
+    net.last().handlers.onFail(new Error('Error resolving “ha”: Name or service not known'));
+    await assert.rejects(q, e => /Servername nicht gefunden/.test(e.message) && !/neuer Versuch/.test(e.message));
+    assert.ok(bad._stopped);
+
+    const slow = new HAConnection('http://ha', {openSocket: net.openSocket, schedule: clock.schedule, token: 't'});
+    const r = connectOnce(slow, clock.schedule, 10_000);
+    clock.fire(10_000);
+    await assert.rejects(r, /Zeitüberschreitung/);
+});
+
+// ------------------------------------------------------------ Fehlertexte
+
+test('describeError', () => {
+    assert.equal(describeError('Received WebSocket payload from the server larger than configured max-incoming-payload-size'),
+        'Antwort von Home Assistant zu groß');
+    assert.match(describeError(new Error('Could not connect to ha: Connection refused')), /nicht erreichbar/);
+    assert.match(describeError({message: 'The server did not accept the WebSocket handshake.'}), /WebSocket/);
+    assert.equal(describeError('etwas anderes'), 'etwas anderes');
+});
+
+// ------------------------------------------------------------ Music Assistant
+
+test('Music Assistant: Player, Eintrag, Suche', async () => {
+    const registry = [
+        {entity_id: 'media_player.kueche', platform: 'music_assistant'},
+        {entity_id: 'media_player.alt', platform: 'music_assistant', disabled_by: 'user'},
+        {entity_id: 'media_player.tv', platform: 'cast'},
+        {entity_id: 'button.ma_x', platform: 'music_assistant'},
+    ];
+    assert.deepEqual(ma.findPlayers(registry), ['media_player.kueche']);
+    assert.equal(ma.findEntryId([]), null);
+    assert.equal(ma.findEntryId([{entry_id: 'a', state: 'setup_error'}, {entry_id: 'b', state: 'loaded'}]), 'b');
+    assert.equal(ma.findEntryId([{entry_id: 'a', state: 'not_loaded'}]), 'a');
+
+    assert.deepEqual(ma.parseSearchResponse({response: {
+        tracks: [{name: 'Song', uri: 'library://track/1', artists: [{name: 'A'}, {name: 'B'}]}],
+        radio: [{name: 'Sender', uri: 'library://radio/2'}, {name: 'kaputt'}],
+    }}), [
+        {type: 'track', name: 'Song', subtitle: 'A, B', uri: 'library://track/1'},
+        {type: 'radio', name: 'Sender', subtitle: '', uri: 'library://radio/2'},
+    ]);
+
+    const m = new ma.MusicAssistant({callService: async () => ({})});
+    m.init({entityRegistry: registry, maEntries: []});
+    assert.equal(m.available, false);
+    await assert.rejects(m.search('x'), /nicht eingerichtet/);
+});
+
+// ------------------------------------------------------------ Entitäten
+
+test('Entitäten: Art, Beschriftung, Favoriten', () => {
+    assert.equal(entities.deviceKind('light.a'), 'switch');
+    assert.equal(entities.deviceKind('scene.abend'), 'scene');
+    assert.equal(entities.deviceKind('sensor.t'), 'sensor');
+    assert.equal(entities.sensorText({state: '21.5', attributes: {friendly_name: 'Bad', unit_of_measurement: '°C'}}, 'sensor.t'),
+        'Bad: 21.5 °C');
+    assert.equal(entities.sensorText({state: 'unavailable', attributes: {}}, 'sensor.t'), 'sensor.t: nicht erreichbar');
+    assert.equal(entities.sensorText(undefined, 'sensor.t'), 'sensor.t: –');
+
+    const playing = {state: 'playing', attributes: {friendly_name: 'Küche', media_title: 'Song', media_artist: 'A'}};
+    assert.equal(entities.playerLabel(playing, 'media_player.k'), 'Küche: Song – A');
+    assert.equal(entities.playerLabel({state: 'idle', attributes: {friendly_name: 'Bad'}}, 'x'), 'Bad (bereit)');
+    assert.equal(entities.playButtonIcon(playing), 'media-playback-pause-symbolic');
+
+    const named = new Map([
+        ['media_player.wohnzimmer', {attributes: {friendly_name: 'Wohnzimmer'}}],
+        ['media_player.wohnzimmer_2', {attributes: {friendly_name: 'Wohnzimmer'}}],
+        ['media_player.bad', {attributes: {friendly_name: 'Bad'}}],
+    ]);
+    assert.deepEqual([...entities.uniqueNames(named.keys(), named).values()],
+        ['Wohnzimmer · wohnzimmer', 'Wohnzimmer · wohnzimmer_2', 'Bad']);
+    assert.equal(entities.playerLabel({state: 'idle', attributes: {friendly_name: 'X'}}, 'x', 'X · x_2'), 'X · x_2 (bereit)');
+
+    const states = new Map([['p.a', {state: 'idle'}], ['p.b', {state: 'playing'}]]);
+    assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), states), 'p.b');
+    assert.equal(entities.targetPlayer(new Set(), states), null);
+
+    const picks = entities.pickableEntities([
+        {entity_id: 'light.z', attributes: {friendly_name: 'Zimmer'}},
+        {entity_id: 'light.a', attributes: {friendly_name: 'Äpfel'}},
+        {entity_id: 'update.x', attributes: {}},
+        {entity_id: 'scene.s', attributes: {friendly_name: 'Szene'}},
+    ], ['scene.s'], id => (id === 'light.z' ? 'Büro' : null));
+    assert.deepEqual(picks.map(p => p.id), ['light.a', 'light.z']);
+    assert.equal(picks[1].subtitle, 'Büro · light.z');
+
+    assert.deepEqual(entities.moveUp(['a', 'b', 'c'], 2), ['a', 'c', 'b']);
+    assert.deepEqual(entities.moveUp(['a', 'b'], 0), ['a', 'b']);
+    assert.deepEqual(entities.without(['a', 'b'], 'a'), ['b']);
+});
+
+// ------------------------------------------------------------ Räume
+
+const AREAS = [
+    {area_id: 'wohn', name: 'Wohnzimmer'},
+    {area_id: 'bad', name: 'Bad'},
+    {area_id: 'keller', name: 'Keller'},
+];
+const DEVICES = [{id: 'dev1', area_id: 'wohn'}, {id: 'dev2', area_id: 'bad'}];
+const REGISTRY = [
+    {entity_id: 'light.decke', device_id: 'dev1'},                          // über Gerät → Wohnzimmer
+    {entity_id: 'light.stehlampe', device_id: 'dev2', area_id: 'wohn'},     // Entität schlägt Gerät
+    {entity_id: 'light.spiegel', device_id: 'dev2'},                        // Bad
+    {entity_id: 'light.versteckt', area_id: 'bad', hidden_by: 'user'},
+    {entity_id: 'light.diagnose', area_id: 'bad', entity_category: 'diagnostic'},
+    {entity_id: 'light.geist', area_id: 'bad'},                             // kein State
+    {entity_id: 'media_player.wohn', area_id: 'wohn', platform: 'music_assistant'},
+    {entity_id: 'media_player.flur', platform: 'music_assistant'},          // ohne Raum
+    {entity_id: 'switch.x', area_id: 'keller'},
+];
+const st = (state, name) => ({state, attributes: {friendly_name: name}});
+const STATES = new Map([
+    ['light.decke', st('on', 'Decke')],
+    ['light.stehlampe', st('off', 'Stehlampe')],
+    ['light.spiegel', st('unavailable', 'Spiegel')],
+    ['light.versteckt', st('on', 'V')],
+    ['light.diagnose', st('on', 'D')],
+    ['media_player.wohn', st('idle', 'Wohnzimmer-Box')],
+    ['media_player.flur', st('idle', 'Flur')],
+    ['switch.x', st('on', 'X')],
+]);
+const PLAYERS = new Set(['media_player.wohn', 'media_player.flur']);
+
+test('Räume: Zuordnung Entität/Gerät, Filter, Sortierung', () => {
+    const rooms = areas.listRooms({areas: AREAS, entityRegistry: REGISTRY, deviceRegistry: DEVICES,
+        playerIds: PLAYERS, states: STATES});
+    assert.deepEqual(rooms.map(r => r.name), ['Bad', 'Keller', 'Wohnzimmer']);
+    const [bad, keller, wohn] = rooms;
+    assert.deepEqual(wohn.lights, ['light.decke', 'light.stehlampe']);
+    assert.deepEqual(wohn.players, ['media_player.wohn']);
+    assert.deepEqual(bad.lights, ['light.spiegel']);
+    assert.ok(areas.isEmptyRoom(keller));
+
+    assert.deepEqual(areas.visibleRooms(rooms, []).map(r => r.id), ['bad', 'wohn']);
+    assert.deepEqual(areas.visibleRooms(rooms, ['wohn']).map(r => r.id), ['bad']);
+    assert.deepEqual(areas.playersOutsideRooms(PLAYERS, areas.visibleRooms(rooms, [])), ['media_player.flur']);
+    assert.deepEqual(areas.playersOutsideRooms(PLAYERS, areas.visibleRooms(rooms, ['wohn'])).sort(),
+        ['media_player.flur', 'media_player.wohn']);
+
+    assert.equal(areas.roomContents(wohn), '2 Lichter, 1 Player');
+    assert.equal(areas.roomContents(bad), '1 Licht');
+});
+
+test('Räume: Lichtzusammenfassung und Ein-Klick-Schalten', () => {
+    const room = {lights: ['light.decke', 'light.stehlampe', 'light.spiegel']};
+    assert.deepEqual(areas.roomLightSummary(room, STATES), {on: 1, total: 2, text: '1 von 2 Lichtern an'});
+    assert.equal(areas.roomToggleService(room, STATES), 'turn_off');
+
+    const off = new Map([['light.a', st('off')], ['light.b', st('off')]]);
+    assert.equal(areas.roomLightSummary({lights: ['light.a', 'light.b']}, off).text, 'Licht aus');
+    assert.equal(areas.roomToggleService({lights: ['light.a', 'light.b']}, off), 'turn_on');
+    const on = new Map([['light.a', st('on')]]);
+    assert.equal(areas.roomLightSummary({lights: ['light.a']}, on).text, 'Licht an');
+    assert.equal(areas.roomLightSummary({lights: ['light.spiegel']}, STATES).text, 'Licht nicht erreichbar');
+    assert.equal(areas.roomLightSummary({lights: []}, STATES).text, '');
+});
+
+// ------------------------------------------------------------ Gesamtstand
+
+test('loadSnapshot: fehlende Admin-Rechte bremsen nur die Registries', async () => {
+    const denied = () => Promise.reject(new Error('Unauthorized'));
+    const ha = {
+        getStates: async () => [{entity_id: 'light.a'}],
+        getEntityRegistry: denied,
+        getDeviceRegistry: denied,
+        getAreaRegistry: async () => AREAS,
+        getConfigEntries: denied,
+    };
+    const snap = await loadSnapshot(ha);
+    assert.equal(snap.states.length, 1);
+    assert.deepEqual(snap.entityRegistry, []);
+    assert.deepEqual(snap.maEntries, []);
+    assert.equal(snap.warnings.length, 2);
+    assert.match(snap.warnings[0], /Entitäten-Registry nicht ladbar: Unauthorized/);
+    assert.equal(snapshotSummary(snap, false, 0), 'Verbunden, 1 Entitäten, 3 Räume, ohne Music Assistant');
+
+    await assert.rejects(loadSnapshot({...ha, getStates: denied}), /Unauthorized/);
+});
+
+test('Emitter: fehlerhafter Handler blockiert die anderen nicht', async () => {
+    const {Emitter} = await import('../extension/lib/core/emitter.js');
+    const e = new Emitter();
+    const seen = [];
+    const origError = console.error;
+    console.error = () => {};
+    e.on('x', () => {
+        throw new Error('kaputt');
+    });
+    const id = e.on('x', v => seen.push(v));
+    e.emit('x', 1);
+    e.off(id);
+    e.emit('x', 2);
+    console.error = origError;
+    assert.deepEqual(seen, [1]);
+});
+
+await flush();
