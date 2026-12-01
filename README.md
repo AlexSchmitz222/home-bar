@@ -5,6 +5,9 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 
 - **Räume:** Lichter und Lautsprecher nach Home-Assistant-Bereichen. Ein Klick schaltet
   das Licht eines ganzen Raums, Räume lassen sich in den Einstellungen ausblenden.
+- **Schnelleinstellungen:** Für deinen Lieblingsraum ein Schalter im Systemmenü oben
+  rechts. Ein Klick schaltet das Licht, der Pfeil öffnet einzelne Lichter, Lautstärke
+  und Szenen des Raums.
 - **Geräte:** Favoriten aus einer durchsuchbaren Liste wählen, nichts abtippen.
   Lichter und Schalter umschalten, Szenen auslösen, Sensoren anzeigen.
 - **Musik:** Alle Music-Assistant-Player mit Titel, Play/Pause, Vor/Zurück, Lautstärke.
@@ -18,7 +21,7 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 Aus der Release-ZIP (ohne Repo-Checkout):
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v1.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v2.shell-extension.zip
 ```
 
 Oder aus dem Repo (testet, packt und installiert):
@@ -49,13 +52,14 @@ extension/                GNOME-Shell-Extension (GNOME 49/50)
   lib/core/                 desktop-neutraler Kern (keine gi://-Importe, mit node getestet)
     haConnection.js           HA-WebSocket-Protokoll: Auth, Requests, Reconnect, URL-Prüfung
     home.js                   Gesamtstand laden (States, Registries, MA-Eintrag)
-    areas.js                  Räume: Lichter/Player Bereichen zuordnen, Ein-Klick-Logik
+    areas.js                  Räume: Lichter/Player/Szenen Bereichen zuordnen, Ein-Klick-Logik
     entities.js               Beschriftungen, schaltbare Domains, Favoritenlisten
     musicAssistant.js         Music Assistant über die HA-Integration
     errors.js, emitter.js     deutsche Fehlertexte, Ereignis-Verteiler
   lib/platform/             dünne Adapter: glib.js (Soup-WebSocket, Timer), secret.js (libsecret)
   lib/prefsUi.js            Einstellungsfenster (ohne resource:///-Importe, testbar)
   ui/indicator.js           Panel-Menü: Räume, Geräte, Player, Suche
+  ui/quickToggle.js         Schalter für den Lieblingsraum in den Schnelleinstellungen
   schemas/                  GSettings-Schema
 tests/                      core.test.mjs (node), prefs_smoke.js (gjs)
 tools/                      devshell.sh (abgeschottete Test-Shell), screenshot.js

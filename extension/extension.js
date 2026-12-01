@@ -13,6 +13,7 @@ import {MusicAssistant} from './lib/core/musicAssistant.js';
 import {createConnection} from './lib/platform/glib.js';
 import {lookupToken} from './lib/platform/secret.js';
 import {HomeBarIndicator} from './ui/indicator.js';
+import {HomeBarQuickSettings} from './ui/quickToggle.js';
 
 export default class HomeBarExtension extends Extension {
     enable() {
@@ -23,6 +24,7 @@ export default class HomeBarExtension extends Extension {
             this._settings.connect('changed::token-serial', () => this._restart()),
             this._settings.connect('changed::favorite-entities', () => this._indicator?.renderDevices()),
             this._settings.connect('changed::hidden-areas', () => this._indicator?.renderAll()),
+            this._settings.connect('changed::quick-room', () => this._renderQuickRoom()),
         ];
         this._start();
     }
@@ -44,6 +46,15 @@ export default class HomeBarExtension extends Extension {
         this._ma = new MusicAssistant(this._ha);
         this._indicator = new HomeBarIndicator(this._settings, this._ha, this._ma);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
+        this._rooms = [];
+        this._quick = new HomeBarQuickSettings({
+            ha: this._ha,
+            ma: this._ma,
+            getStates: () => this._indicator.states,
+            onError: e => this._indicator.notifyError(e),
+            openPreferences: () => this.openPreferences(),
+        });
+        Main.panel.statusArea.quickSettings.addExternalIndicator(this._quick);
         this._indicator.setStatus('Warte auf Schlüsselbund …');
 
         let token = null;
@@ -68,8 +79,10 @@ export default class HomeBarExtension extends Extension {
         this._indicator.setStatus('Verbinde …');
 
         this._ha.on('ready', () => this._load(generation));
-        this._ha.on('state-changed', data =>
-            this._indicator.updateState(data.entity_id, data.new_state));
+        this._ha.on('state-changed', data => {
+            this._indicator.updateState(data.entity_id, data.new_state);
+            this._quick.toggle.updateState(data.entity_id);
+        });
         this._ha.on('disconnected', () => this._indicator.setStatus('Verbindung getrennt …'));
         this._ha.on('error', text => this._indicator.setStatus(text));
         this._ha.start();
@@ -88,9 +101,13 @@ export default class HomeBarExtension extends Extension {
             if (debug)
                 this._debugSummary(snap, rooms);
             this._indicator.setData(snap.states, rooms);
+            this._rooms = rooms;
+            this._renderQuickRoom();
             this._indicator.setStatus(snap.warnings.join('\n') || null);
-            if (debug === 'open') // tools/devshell.sh --open: Menü für Screenshots aufklappen
+            if (debug === 'open') // tools/devshell.sh: Menü für Screenshots aufklappen
                 this._indicator.openForDebug();
+            if (debug === 'quick') // … bzw. die Schnelleinstellungen mit dem Raum-Menü
+                this._openQuickForDebug(rooms);
         } catch (e) {
             if (generation !== this._generation)
                 return;
@@ -118,14 +135,36 @@ export default class HomeBarExtension extends Extension {
             `${allLights.filter(s => s.state === 'on' || s.state === 'off').length}`);
     }
 
+    /** Schalter in den Schnelleinstellungen für den gewählten Raum (ausgeblendet, wenn keiner). */
+    _renderQuickRoom() {
+        if (!this._quick)
+            return;
+        const id = this._settings.get_string('quick-room');
+        this._quick.toggle.setRoom(this._rooms.find(r => r.id === id) ?? null);
+    }
+
+    /** Nur HOME_BAR_DEBUG=quick: ohne gewählten Raum den ersten mit Licht und Player zeigen (ungespeichert). */
+    _openQuickForDebug(rooms) {
+        if (!this._quick.toggle.room) {
+            const room = rooms.find(r => r.lights.length && r.players.length) ??
+                rooms.find(r => r.lights.length);
+            this._quick.toggle.setRoom(room ?? null);
+        }
+        Main.panel.statusArea.quickSettings.menu.open();
+        this._quick.toggle.menu.open();
+    }
+
     _stop() {
         this._generation++;
         this._ha?.offAll();
         this._ha?.stop();
+        this._quick?.destroy();
         this._indicator?.destroy();
         this._ha = null;
         this._ma = null;
+        this._quick = null;
         this._indicator = null;
+        this._rooms = [];
     }
 
     _restart() {

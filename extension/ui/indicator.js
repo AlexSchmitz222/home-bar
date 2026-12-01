@@ -76,6 +76,11 @@ class HomeBarIndicator extends PanelMenu.Button {
             this._status.label.text = text;
     }
 
+    /** Aktueller Stand aller Entitäten (Map entity_id → State), auch für die Schnelleinstellungen. */
+    get states() {
+        return this._states;
+    }
+
     /** states: Array aus get_states, rooms: core/areas.listRooms(...) */
     setData(states, rooms) {
         this._states = new Map(states.map(s => [s.entity_id, s]));
@@ -441,6 +446,10 @@ class HomeBarIndicator extends PanelMenu.Button {
     }
 
     // --- Hilfen --------------------------------------------------------
+
+    notifyError(e) {
+        this._notifyError(e);
+    }
 
     _notifyError(e) {
         console.error('Home Bar:', e);

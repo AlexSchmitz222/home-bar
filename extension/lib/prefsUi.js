@@ -115,6 +115,7 @@ export function buildPreferences(window, settings) {
     let areaOfEntity = new Map();
     let refreshFavorites = () => {};
     let refreshRooms = () => {};
+    let refreshQuick = () => {};
 
     const areaNameOf = id => rooms.find(r => r.id === areaOfEntity.get(id))?.name ?? null;
 
@@ -130,6 +131,7 @@ export function buildPreferences(window, settings) {
         areaOfEntity = areas.entityAreaMap(snap.entityRegistry, snap.deviceRegistry);
         refreshFavorites();
         refreshRooms();
+        refreshQuick();
         const maAvailable = findEntryId(snap.maEntries) !== null;
         return [snapshotSummary(snap, maAvailable, playerIds.size), ...snap.warnings].join('\n');
     }
@@ -254,6 +256,49 @@ export function buildPreferences(window, settings) {
         roomRows.forEach(r => roomGroup.add(r));
     };
     refreshRooms();
+
+    // Schnelleinstellungen: ein Raum, aus der Liste gewählt
+    const quickGroup = new Adw.PreferencesGroup({
+        title: 'Schnelleinstellungen',
+        description: 'Schalter für einen Raum im Systemmenü oben rechts: Klick schaltet das Licht, ' +
+            'der Pfeil öffnet Lautstärke und Szenen.',
+    });
+    menuPage.add(quickGroup);
+    refreshQuick = dynamicRows(menuPage, quickGroup, settings, 'quick-room', () => {
+        const id = settings.get_string('quick-room');
+        const room = rooms.find(r => r.id === id);
+        let subtitle = 'Aus – kein Schalter';
+        if (id)
+            subtitle = room ? areas.roomContents(room) : 'Raum wird geladen …';
+        const row = new Adw.ActionRow({
+            title: id ? room?.name ?? 'Raum' : 'Raum wählen …',
+            subtitle, use_markup: false, activatable: true,
+        });
+        row.add_prefix(new Gtk.Image({icon_name: 'user-home-symbolic'}));
+        if (id) {
+            row.add_suffix(iconButton('user-trash-symbolic', 'Schalter entfernen',
+                () => settings.set_string('quick-room', '')));
+        }
+        row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        row.connect('activated', async () => {
+            if (!rooms.length) {
+                try {
+                    await load();
+                } catch (e) {
+                    toast(`Räume nicht ladbar: ${describeError(e)}`);
+                    return;
+                }
+            }
+            const items = areas.pickableRooms(rooms);
+            if (!items.length) {
+                toast('Keine Räume mit Lichtern oder Playern gefunden');
+                return;
+            }
+            choose(window, 'Raum für die Schnelleinstellungen', items,
+                it => settings.set_string('quick-room', it.id));
+        });
+        return [row];
+    });
 
     const favGroup = new Adw.PreferencesGroup({
         title: 'Geräte',

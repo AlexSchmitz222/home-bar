@@ -56,7 +56,7 @@ Deshalb gilt für jede Änderung:
 ```bash
 ./build.sh test                 # node --test tests/  +  Smoke-Test der Einstellungen
 tools/devshell.sh               # verschachtelte Shell, abgeschottet (eigener Bus, dconf, Schlüsselbund)
-HOME_BAR_DEBUG=open tools/devshell.sh   # Menü nach dem Laden aufklappen …
+HOME_BAR_DEBUG=open tools/devshell.sh   # Menü nach dem Laden aufklappen (quick: Schnelleinstellungen) …
 source ~/.cache/home-bar-devshell/env && gjs -m tools/screenshot.js /tmp/menu.png   # … und ansehen
 tools/devshell.sh --reset       # Testzustand (inkl. Test-Schlüsselbund mit Token) löschen
 ```
@@ -78,8 +78,9 @@ per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung
 1. ~~**Erstinstallation durchspielen**~~ – erledigt (v1, getestet gegen HA 2026.11.1).
 2. ~~**Räume**~~ – erledigt: Abschnitt „Räume“ im Menü (Ein-Klick-Licht pro Raum, Lichter und
    MA-Player im Untermenü), Ein-/Ausblenden in den Einstellungen.
-3. **Quick Settings:** Für den Lieblingsraum ein `QuickMenuToggle` (wie in emoji-everywhere),
-   Klick = Licht an/aus, Menü = Lautstärke + Szenen.
+3. ~~**Quick Settings**~~ – erledigt (v2): `ui/quickToggle.js`, Raum in den Einstellungen
+   wählbar (`quick-room`). Klick = Licht an/aus, Menü = einzelne Lichter, Lautstärke, Szenen
+   (Szenen = `scene.*` mit Bereich, siehe `listRooms`).
 4. **Gruppieren:** Im Player-Untermenü Schalter für andere Player derselben Familie → `join`/`unjoin`.
 5. **Zielplayer für die Suche** auswählbar machen, zuletzt gewählter wird gemerkt.
 6. **Cover-Art** aus `entity_picture` laden (über die Server-URL, mit Token).

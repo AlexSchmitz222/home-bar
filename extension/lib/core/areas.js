@@ -24,12 +24,12 @@ export function entityAreaMap(entityRegistry, deviceRegistry) {
 /**
  * Alle Räume mit ihren Lichtern und Playern, alphabetisch.
  * states: Map entity_id → State (nur existierende Entitäten zählen).
- * → [{id, name, icon, lights: [entity_id], players: [entity_id]}]
+ * → [{id, name, icon, lights: [entity_id], players: [entity_id], scenes: [entity_id]}]
  */
 export function listRooms({areas, entityRegistry, deviceRegistry, playerIds, states}) {
     const areaOf = entityAreaMap(entityRegistry, deviceRegistry);
     const rooms = new Map(areas.map(a => [a.area_id, {
-        id: a.area_id, name: a.name, icon: a.icon ?? null, lights: [], players: [],
+        id: a.area_id, name: a.name, icon: a.icon ?? null, lights: [], players: [], scenes: [],
     }]));
     for (const e of entityRegistry) {
         const room = rooms.get(areaOf.get(e.entity_id));
@@ -39,12 +39,15 @@ export function listRooms({areas, entityRegistry, deviceRegistry, playerIds, sta
             room.lights.push(e.entity_id);
         else if (playerIds.has(e.entity_id))
             room.players.push(e.entity_id);
+        else if (e.entity_id.startsWith('scene.'))
+            room.scenes.push(e.entity_id);
     }
     const byName = (a, b) => (states.get(a)?.attributes?.friendly_name ?? a)
         .localeCompare(states.get(b)?.attributes?.friendly_name ?? b, 'de');
     for (const room of rooms.values()) {
         room.lights.sort(byName);
         room.players.sort(byName);
+        room.scenes.sort(byName);
     }
     return [...rooms.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
@@ -96,4 +99,22 @@ export function roomContents(room) {
     if (room.players.length)
         parts.push(`${room.players.length} Player`);
     return parts.join(', ') || 'keine Lichter oder Player';
+}
+
+/**
+ * Zustand des Schnelleinstellungs-Schalters für einen Raum:
+ * {checked, reactive, subtitle}. Ohne erreichbares Licht ist der Schalter nicht klickbar.
+ */
+export function quickToggleState(room, states) {
+    if (!room.lights.length)
+        return {checked: false, reactive: false, subtitle: 'keine Lichter'};
+    const {on, total, text} = roomLightSummary(room, states);
+    return {checked: on > 0, reactive: total > 0, subtitle: text};
+}
+
+/** Auswahlliste für den Schnelleinstellungs-Raum: Räume mit Lichtern oder Playern. */
+export function pickableRooms(rooms) {
+    return rooms.filter(r => !isEmptyRoom(r)).map(r => ({
+        id: r.id, title: r.name, subtitle: roomContents(r), icon: 'user-home-symbolic',
+    }));
 }

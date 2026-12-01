@@ -10,6 +10,7 @@
 #   tools/devshell.sh            Shell starten, Einstellungen öffnen
 #   tools/devshell.sh --reset    Testzustand löschen
 #   HOME_BAR_DEBUG=open tools/devshell.sh   Menü nach dem Laden aufklappen (für tools/screenshot.js)
+#   HOME_BAR_DEBUG=quick tools/devshell.sh  Schnelleinstellungen mit dem Raum-Menü aufklappen
 #   source ~/.cache/home-bar-devshell/env   Werkzeuge (gsettings, gnome-extensions)
 #                                           gegen die Test-Shell laufen lassen
 #
@@ -100,7 +101,7 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
 
 # Einstellungen öffnen, sobald die Extension läuft (nicht im Screenshot-Modus,
 # sonst schließt das Fenster das aufgeklappte Menü)
-[[ "${HOME_BAR_DEBUG:-}" == open ]] || (
+[[ "${HOME_BAR_DEBUG:-}" == open || "${HOME_BAR_DEBUG:-}" == quick ]] || (
     for _ in $(seq 60); do
         sleep 1
         if gnome-extensions info "$UUID" 2>/dev/null | grep -q 'ACTIVE'; then

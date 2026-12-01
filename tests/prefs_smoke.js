@@ -31,4 +31,7 @@ if (titles.join() !== 'Verbindung,Menü')
 // Favoriten umsortieren/entfernen muss die Zeilen neu aufbauen, ohne zu werfen
 settings.set_strv('favorite-entities', ['scene.abend']);
 settings.set_strv('favorite-entities', []);
+// Schnelleinstellungs-Raum setzen/entfernen baut die Zeile neu auf
+settings.set_string('quick-room', 'wohn');
+settings.set_string('quick-room', '');
 print('OK');

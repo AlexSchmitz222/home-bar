@@ -294,6 +294,8 @@ const REGISTRY = [
     {entity_id: 'media_player.wohn', area_id: 'wohn', platform: 'music_assistant'},
     {entity_id: 'media_player.flur', platform: 'music_assistant'},          // ohne Raum
     {entity_id: 'switch.x', area_id: 'keller'},
+    {entity_id: 'scene.lesen', area_id: 'wohn'},
+    {entity_id: 'scene.abend', device_id: 'dev1'},
 ];
 const st = (state, name) => ({state, attributes: {friendly_name: name}});
 const STATES = new Map([
@@ -305,6 +307,8 @@ const STATES = new Map([
     ['media_player.wohn', st('idle', 'Wohnzimmer-Box')],
     ['media_player.flur', st('idle', 'Flur')],
     ['switch.x', st('on', 'X')],
+    ['scene.lesen', st('unknown', 'Lesen')],
+    ['scene.abend', st('unknown', 'Abend')],
 ]);
 const PLAYERS = new Set(['media_player.wohn', 'media_player.flur']);
 
@@ -315,6 +319,7 @@ test('Räume: Zuordnung Entität/Gerät, Filter, Sortierung', () => {
     const [bad, keller, wohn] = rooms;
     assert.deepEqual(wohn.lights, ['light.decke', 'light.stehlampe']);
     assert.deepEqual(wohn.players, ['media_player.wohn']);
+    assert.deepEqual(wohn.scenes, ['scene.abend', 'scene.lesen']);
     assert.deepEqual(bad.lights, ['light.spiegel']);
     assert.ok(areas.isEmptyRoom(keller));
 
@@ -340,6 +345,20 @@ test('Räume: Lichtzusammenfassung und Ein-Klick-Schalten', () => {
     assert.equal(areas.roomLightSummary({lights: ['light.a']}, on).text, 'Licht an');
     assert.equal(areas.roomLightSummary({lights: ['light.spiegel']}, STATES).text, 'Licht nicht erreichbar');
     assert.equal(areas.roomLightSummary({lights: []}, STATES).text, '');
+});
+
+test('Räume: Schnelleinstellungs-Schalter und Auswahl', () => {
+    const wohn = {lights: ['light.decke', 'light.stehlampe']};
+    assert.deepEqual(areas.quickToggleState(wohn, STATES), {checked: true, reactive: true, subtitle: '1 von 2 Lichtern an'});
+    assert.deepEqual(areas.quickToggleState({lights: ['light.spiegel']}, STATES),
+        {checked: false, reactive: false, subtitle: 'Licht nicht erreichbar'});
+    assert.deepEqual(areas.quickToggleState({lights: []}, STATES),
+        {checked: false, reactive: false, subtitle: 'keine Lichter'});
+
+    const rooms = areas.listRooms({areas: AREAS, entityRegistry: REGISTRY, deviceRegistry: DEVICES,
+        playerIds: PLAYERS, states: STATES});
+    assert.deepEqual(areas.pickableRooms(rooms).map(r => [r.id, r.subtitle]),
+        [['bad', '1 Licht'], ['wohn', '2 Lichter, 1 Player']]);
 });
 
 // ------------------------------------------------------------ Gesamtstand

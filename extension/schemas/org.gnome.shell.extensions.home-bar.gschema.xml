@@ -13,6 +13,10 @@
       <default>[]</default>
       <summary>Home-Assistant-Bereiche (area_id), die im Menü ausgeblendet sind</summary>
     </key>
+    <key name="quick-room" type="s">
+      <default>''</default>
+      <summary>Raum (area_id) mit Schalter in den Schnelleinstellungen; leer = kein Schalter</summary>
+    </key>
     <key name="search-limit" type="i">
       <default>5</default>
       <summary>Treffer pro Medientyp bei der Suche</summary>
