@@ -2,7 +2,7 @@
 
 GNOME-Shell-Extension (GNOME 49/50, ES-Module, GJS), die Home Assistant und
 Music Assistant ins Panel bringt. Schwesterprojekte mit gleichem Stil:
-`alexschmitz222/emoji-everywhere` und `alexschmitz222/gnome-mpris-label`.
+`alexschmitz222/emoji-everywhere` und `alexschmitz222/media-deck` (früher gnome-mpris-label).
 
 ## Ziel und Leitlinie
 
@@ -82,5 +82,5 @@ per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung
 5. **Zielplayer für die Suche** auswählbar machen, zuletzt gewählter wird gemerkt.
 6. **Cover-Art** aus `entity_picture` laden (über die Server-URL, mit Token).
 7. **MPRIS-Brücke** (separater Python-Dienst): MA-Player als MPRIS auf dem D-Bus,
-   damit gnome-mpris-label sie ohne Änderung anzeigt. Dort ein Button „In Home Hub öffnen“.
+   damit media-deck sie ohne Änderung anzeigt. Dort ein Button „In Home Hub öffnen“.
 8. Bei vielen Entitäten `subscribe_entities` mit gefilterter Liste statt `subscribe_events`.
