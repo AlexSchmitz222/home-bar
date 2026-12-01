@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Startet Home Hub in einer verschachtelten, abgeschotteten GNOME Shell.
+# Startet Home Bar in einer verschachtelten, abgeschotteten GNOME Shell.
 #
 # Eigener Session-Bus, eigenes XDG_RUNTIME_DIR, eigene Einstellungen (dconf),
-# eigener Datenordner und eigener Test-Schlüsselbund unter ~/.cache/home-hub-devshell.
+# eigener Datenordner und eigener Test-Schlüsselbund unter ~/.cache/home-bar-devshell.
 # Die echte Sitzung, ihre Extensions-Liste und ihr Schlüsselbund bleiben unberührt.
 # Der Test-Schlüsselbund hat kein Passwort; mit --reset wird alles gelöscht.
 #
 #   tools/devshell.sh            Shell starten, Einstellungen öffnen
 #   tools/devshell.sh --reset    Testzustand löschen
-#   HOME_HUB_DEBUG=open tools/devshell.sh   Menü nach dem Laden aufklappen (für tools/screenshot.js)
-#   source ~/.cache/home-hub-devshell/env   Werkzeuge (gsettings, gnome-extensions)
+#   HOME_BAR_DEBUG=open tools/devshell.sh   Menü nach dem Laden aufklappen (für tools/screenshot.js)
+#   source ~/.cache/home-bar-devshell/env   Werkzeuge (gsettings, gnome-extensions)
 #                                           gegen die Test-Shell laufen lassen
 #
 # Benötigt /usr/libexec/mutter-devkit (Debian/Ubuntu: mutter-dev-bin).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STATE="${HOME_HUB_DEVSHELL:-$HOME/.cache/home-hub-devshell}"
+STATE="${HOME_BAR_DEVSHELL:-$HOME/.cache/home-bar-devshell}"
 UUID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uuid"])' "$DIR/extension/metadata.json")"
 
 if [[ "${1:-}" == "--reset" ]]; then
@@ -90,7 +90,7 @@ ln -sfn "$DIR/extension" "$XDG_DATA_HOME/gnome-shell/extensions/$UUID"
 # neuen Schlüsselbund und beim nächsten Start nach dessen Passwort.
 KEYRINGS="$XDG_DATA_HOME/keyrings"
 mkdir -p "$KEYRINGS" && chmod 700 "$KEYRINGS"
-eval "$(printf 'home-hub-devshell' | gnome-keyring-daemon --unlock --components=secrets)"
+eval "$(printf 'home-bar-devshell' | gnome-keyring-daemon --unlock --components=secrets)"
 printf 'login' >"$KEYRINGS/default"
 export GNOME_KEYRING_CONTROL
 
@@ -100,7 +100,7 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
 
 # Einstellungen öffnen, sobald die Extension läuft (nicht im Screenshot-Modus,
 # sonst schließt das Fenster das aufgeklappte Menü)
-[[ "${HOME_HUB_DEBUG:-}" == open ]] || (
+[[ "${HOME_BAR_DEBUG:-}" == open ]] || (
     for _ in $(seq 60); do
         sleep 1
         if gnome-extensions info "$UUID" 2>/dev/null | grep -q 'ACTIVE'; then
@@ -110,5 +110,5 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
     done
 ) &
 
-export HOME_HUB_DEBUG="${HOME_HUB_DEBUG:-1}"
+export HOME_BAR_DEBUG="${HOME_BAR_DEBUG:-1}"
 exec gnome-shell --devkit >"$STATE/shell.log" 2>&1

@@ -25,10 +25,10 @@ const TYPE_ICONS = {
     podcast: 'audio-input-microphone-symbolic',
 };
 
-export const HomeHubIndicator = GObject.registerClass(
-class HomeHubIndicator extends PanelMenu.Button {
+export const HomeBarIndicator = GObject.registerClass(
+class HomeBarIndicator extends PanelMenu.Button {
     _init(settings, ha, ma) {
-        super._init(0.0, 'Home Hub');
+        super._init(0.0, 'Home Bar');
         this._settings = settings;
         this._ha = ha;
         this._ma = ma;
@@ -133,7 +133,7 @@ class HomeHubIndicator extends PanelMenu.Button {
         sub.icon.icon_name = 'user-home-symbolic';
 
         const summary = new St.Label({
-            style_class: 'home-hub-dim', y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'home-bar-dim', y_align: Clutter.ActorAlign.CENTER,
         });
         // Vor dem Aufklapp-Pfeil einfügen
         sub.insert_child_at_index(summary, sub.get_n_children() - 1);
@@ -141,7 +141,7 @@ class HomeHubIndicator extends PanelMenu.Button {
         // Ein Klick: alle Lichter des Raums an/aus – ohne das Untermenü zu öffnen
         const toggle = new St.Button({
             child: new St.Icon({icon_name: 'display-brightness-symbolic', style_class: 'popup-menu-icon'}),
-            style_class: 'button home-hub-room-toggle',
+            style_class: 'button home-bar-room-toggle',
             can_focus: true,
             accessible_name: `Licht ${room.name}`,
             y_align: Clutter.ActorAlign.CENTER,
@@ -275,7 +275,7 @@ class HomeHubIndicator extends PanelMenu.Button {
     _addInfo(section, text) {
         const item = new PopupMenu.PopupMenuItem(text, {reactive: false});
         item.label.clutter_text.line_wrap = true;
-        item.label.style_class = 'home-hub-dim';
+        item.label.style_class = 'home-bar-dim';
         section.addMenuItem(item);
     }
 
@@ -312,7 +312,7 @@ class HomeHubIndicator extends PanelMenu.Button {
 
         // Steuerleiste
         const controls = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-        const box = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER, style_class: 'home-hub-controls'});
+        const box = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER, style_class: 'home-bar-controls'});
         let playBtn = null;
         for (const [icon, fn, name] of [
             ['media-skip-backward-symbolic', () => this._ma.previous(id), 'Zurück'],
@@ -321,7 +321,7 @@ class HomeHubIndicator extends PanelMenu.Button {
         ]) {
             const btn = new St.Button({
                 child: new St.Icon({icon_name: icon}),
-                style_class: 'button home-hub-button',
+                style_class: 'button home-bar-button',
                 can_focus: true,
                 accessible_name: name,
             });
@@ -382,7 +382,7 @@ class HomeHubIndicator extends PanelMenu.Button {
             hint_text: 'Musik, Radio, Hörbücher, Podcasts …',
             can_focus: true,
             x_expand: true,
-            style_class: 'home-hub-search',
+            style_class: 'home-bar-search',
         });
         this._entry.clutter_text.connect('activate', () => this._search(this._entry.get_text()));
         this._searchItem.add_child(this._entry);
@@ -443,7 +443,7 @@ class HomeHubIndicator extends PanelMenu.Button {
     // --- Hilfen --------------------------------------------------------
 
     _notifyError(e) {
-        console.error('Home Hub:', e);
+        console.error('Home Bar:', e);
         this.setStatus(`Fehler: ${describeError(e)}`);
     }
 

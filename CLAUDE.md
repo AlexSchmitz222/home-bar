@@ -1,4 +1,6 @@
-# Home Hub – Hinweise für Claude Code
+# Home Bar – Hinweise für Claude Code
+
+(Hieß bis v1 „Home Hub“ / `home-hub@…`; umbenannt vor der ersten Veröffentlichung.)
 
 GNOME-Shell-Extension (GNOME 49/50, ES-Module, GJS), die Home Assistant und
 Music Assistant ins Panel bringt. Schwesterprojekte mit gleichem Stil:
@@ -54,15 +56,15 @@ Deshalb gilt für jede Änderung:
 ```bash
 ./build.sh test                 # node --test tests/  +  Smoke-Test der Einstellungen
 tools/devshell.sh               # verschachtelte Shell, abgeschottet (eigener Bus, dconf, Schlüsselbund)
-HOME_HUB_DEBUG=open tools/devshell.sh   # Menü nach dem Laden aufklappen …
-source ~/.cache/home-hub-devshell/env && gjs -m tools/screenshot.js /tmp/menu.png   # … und ansehen
+HOME_BAR_DEBUG=open tools/devshell.sh   # Menü nach dem Laden aufklappen …
+source ~/.cache/home-bar-devshell/env && gjs -m tools/screenshot.js /tmp/menu.png   # … und ansehen
 tools/devshell.sh --reset       # Testzustand (inkl. Test-Schlüsselbund mit Token) löschen
 ```
 
 `tools/devshell.sh` braucht `mutter-dev-bin` (liefert `/usr/libexec/mutter-devkit`). Es setzt
 `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_RUNTIME_DIR` **vor** `dbus-run-session` um – sonst schreiben
 per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung. Das Log steht in
-`~/.cache/home-hub-devshell/shell.log`; `HOME_HUB_DEBUG` schreibt dort nur Zusammenfassungen.
+`~/.cache/home-bar-devshell/shell.log`; `HOME_BAR_DEBUG` schreibt dort nur Zusammenfassungen.
 
 ## Installieren / Release
 
@@ -82,5 +84,5 @@ per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung
 5. **Zielplayer für die Suche** auswählbar machen, zuletzt gewählter wird gemerkt.
 6. **Cover-Art** aus `entity_picture` laden (über die Server-URL, mit Token).
 7. **MPRIS-Brücke** (separater Python-Dienst): MA-Player als MPRIS auf dem D-Bus,
-   damit media-deck sie ohne Änderung anzeigt. Dort ein Button „In Home Hub öffnen“.
+   damit media-deck sie ohne Änderung anzeigt. Dort ein Button „In Home Bar öffnen“.
 8. Bei vielen Entitäten `subscribe_entities` mit gefilterter Liste statt `subscribe_events`.

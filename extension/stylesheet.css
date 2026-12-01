@@ -1,30 +1,30 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-.home-hub-controls {
+.home-bar-controls {
     spacing: 12px;
 }
 
-.home-hub-button {
+.home-bar-button {
     padding: 6px 10px;
     border-radius: 999px;
 }
 
-.home-hub-search {
+.home-bar-search {
     min-width: 280px;
 }
 
-.home-hub-dim {
+.home-bar-dim {
     color: rgba(127, 127, 127, 1);
     font-size: 0.9em;
     padding: 0 6px;
 }
 
-.home-hub-room-toggle {
+.home-bar-room-toggle {
     padding: 4px 8px;
     border-radius: 999px;
     margin: 0 4px;
 }
 
-.home-hub-room-toggle:checked {
+.home-bar-room-toggle:checked {
     background-color: -st-accent-color;
     color: -st-accent-fg-color;
 }

@@ -77,7 +77,7 @@ export function openSocket(url, {onOpen, onMessage, onClose, onFail}) {
                 if (!closedByUs)
                     onClose();
             }),
-            conn.connect('error', (_c, err) => console.warn(`Home Hub: WebSocket-Fehler: ${err.message}`)),
+            conn.connect('error', (_c, err) => console.warn(`Home Bar: WebSocket-Fehler: ${err.message}`)),
         ];
         onOpen();
     });

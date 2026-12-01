@@ -3,7 +3,7 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 
 import {buildPreferences} from './lib/prefsUi.js';
 
-export default class HomeHubPreferences extends ExtensionPreferences {
+export default class HomeBarPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         buildPreferences(window, this.getSettings());
     }

@@ -6,7 +6,7 @@ import Gio from 'gi://Gio';
 import {buildPreferences} from '../extension/lib/prefsUi.js';
 
 Adw.init();
-const settings = new Gio.Settings({schema_id: 'org.gnome.shell.extensions.home-hub'});
+const settings = new Gio.Settings({schema_id: 'org.gnome.shell.extensions.home-bar'});
 settings.set_strv('favorite-entities', ['light.kueche', 'scene.abend']);
 
 const win = new Adw.PreferencesWindow();

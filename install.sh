@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Installiert Home Hub für diesen Benutzer.
+# Installiert Home Bar für diesen Benutzer.
 #
 #   ./install.sh          gepackt installieren (empfohlen, siehe build.sh install)
 #   ./install.sh --dev    als Symlink aufs Repo – nur zum Entwickeln

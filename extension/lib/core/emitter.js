@@ -33,7 +33,7 @@ export class Emitter {
                 h.fn(...args);
             } catch (e) {
                 // Ein fehlerhafter Handler darf die anderen nicht blockieren
-                console.error(`Home Hub: Fehler im Handler für „${name}“:`, e);
+                console.error(`Home Bar: Fehler im Handler für „${name}“:`, e);
             }
         }
     }

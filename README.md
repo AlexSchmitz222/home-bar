@@ -1,4 +1,4 @@
-# Home Hub 🏠
+# Home Bar 🏠
 
 Home Assistant und Music Assistant direkt im GNOME-Panel: Licht schalten, Szenen
 auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
@@ -18,7 +18,7 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 Aus der Release-ZIP (ohne Repo-Checkout):
 
 ```bash
-gnome-extensions install --force releases/home-hub@alexschmitz222.github.io-v1.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v1.shell-extension.zip
 ```
 
 Oder aus dem Repo (testet, packt und installiert):
@@ -31,8 +31,8 @@ Oder aus dem Repo (testet, packt und installiert):
 Unter Wayland einmal ab- und anmelden, dann:
 
 ```bash
-gnome-extensions enable home-hub@alexschmitz222.github.io
-gnome-extensions prefs home-hub@alexschmitz222.github.io
+gnome-extensions enable home-bar@alexschmitz222.github.io
+gnome-extensions prefs home-bar@alexschmitz222.github.io
 ```
 
 In den Einstellungen URL und Token eintragen. Den Token erstellst du in
@@ -75,12 +75,12 @@ Entity-Registry erkannt (`platform == music_assistant`).
 ```bash
 ./build.sh test                       # Kern (node) + Einstellungen (gjs)
 tools/devshell.sh                     # verschachtelte, abgeschottete Shell (braucht mutter-dev-bin)
-tail -f ~/.cache/home-hub-devshell/shell.log
+tail -f ~/.cache/home-bar-devshell/shell.log
 ./install.sh --dev                    # Symlink aufs Repo, nur zum Entwickeln
 ```
 
 Die Test-Shell hat eigenen Session-Bus, eigene Einstellungen und einen eigenen
-Schlüsselbund unter `~/.cache/home-hub-devshell` (Token dort einmal eintragen;
+Schlüsselbund unter `~/.cache/home-bar-devshell` (Token dort einmal eintragen;
 `tools/devshell.sh --reset` löscht alles wieder).
 
 ## Bekannte Grenzen

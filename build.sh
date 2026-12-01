@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Packt, installiert oder veröffentlicht Home Hub.
+# Packt, installiert oder veröffentlicht Home Bar.
 #
 #   ./build.sh            ZIP nach dist/ packen
 #   ./build.sh install    packen und für diesen Benutzer installieren (ersetzt einen Dev-Symlink)
@@ -22,6 +22,7 @@ ZIP="dist/$UUID.shell-extension.zip"
 
 run_tests() {
     echo "→ Tests"
+    glib-compile-schemas extension/schemas
     node --test tests/
     GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=extension/schemas gjs -m tests/prefs_smoke.js
 }

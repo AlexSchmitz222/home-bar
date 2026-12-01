@@ -12,4 +12,4 @@ if [[ -L "$TARGET" ]]; then
 elif [[ -d "$TARGET" ]]; then
     gnome-extensions uninstall "$UUID" 2>/dev/null || rm -rf "$TARGET"
 fi
-echo "Entfernt. Der Token bleibt im Schlüsselbund (Seahorse: „Home Assistant Token (Home Hub)“)."
+echo "Entfernt. Der Token bleibt im Schlüsselbund (Seahorse: „Home Assistant Token (Home Bar)“)."

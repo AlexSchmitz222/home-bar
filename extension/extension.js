@@ -12,9 +12,9 @@ import {loadSnapshot} from './lib/core/home.js';
 import {MusicAssistant} from './lib/core/musicAssistant.js';
 import {createConnection} from './lib/platform/glib.js';
 import {lookupToken} from './lib/platform/secret.js';
-import {HomeHubIndicator} from './ui/indicator.js';
+import {HomeBarIndicator} from './ui/indicator.js';
 
-export default class HomeHubExtension extends Extension {
+export default class HomeBarExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._generation = 0;
@@ -42,7 +42,7 @@ export default class HomeHubExtension extends Extension {
         // Auto-Login) nicht wie ein stummes „Verbinde …“ aussieht.
         this._ha = createConnection(this._settings.get_string('server-url'));
         this._ma = new MusicAssistant(this._ha);
-        this._indicator = new HomeHubIndicator(this._settings, this._ha, this._ma);
+        this._indicator = new HomeBarIndicator(this._settings, this._ha, this._ma);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
         this._indicator.setStatus('Warte auf Schlüsselbund …');
 
@@ -52,7 +52,7 @@ export default class HomeHubExtension extends Extension {
             token = await lookupToken();
         } catch (e) {
             keyringError = e;
-            console.error('Home Hub: Schlüsselbund nicht lesbar:', e);
+            console.error('Home Bar: Schlüsselbund nicht lesbar:', e);
         }
         // Während des Wartens deaktiviert oder neu gestartet? Dann abbrechen.
         if (generation !== this._generation || !this._settings)
@@ -84,7 +84,7 @@ export default class HomeHubExtension extends Extension {
             this._ma.init(snap);
             const states = new Map(snap.states.map(s => [s.entity_id, s]));
             const rooms = listRooms({...snap, playerIds: this._ma.playerIds, states});
-            const debug = GLib.getenv('HOME_HUB_DEBUG');
+            const debug = GLib.getenv('HOME_BAR_DEBUG');
             if (debug)
                 this._debugSummary(snap, rooms);
             this._indicator.setData(snap.states, rooms);
@@ -94,15 +94,15 @@ export default class HomeHubExtension extends Extension {
         } catch (e) {
             if (generation !== this._generation)
                 return;
-            console.error('Home Hub: Laden fehlgeschlagen:', e);
+            console.error('Home Bar: Laden fehlgeschlagen:', e);
             this._indicator.setStatus(`Fehler beim Laden: ${describeError(e)}`);
         }
     }
 
-    // Nur mit HOME_HUB_DEBUG (tools/devshell.sh): Zusammenfassung ohne Token/Inhalte
+    // Nur mit HOME_BAR_DEBUG (tools/devshell.sh): Zusammenfassung ohne Token/Inhalte
     _debugSummary(snap, rooms) {
         const withStuff = rooms.filter(r => r.lights.length || r.players.length);
-        console.log(`Home Hub [debug]: HA ${this._ha.haVersion}, ${snap.states.length} States, ` +
+        console.log(`Home Bar [debug]: HA ${this._ha.haVersion}, ${snap.states.length} States, ` +
             `${snap.entityRegistry.length}/${snap.deviceRegistry.length} Entitäten/Geräte in der Registry, ` +
             `${snap.areas.length} Räume (${withStuff.length} mit Licht/Player), ` +
             `${rooms.reduce((n, r) => n + r.lights.length, 0)} Lichter in Räumen, ` +
@@ -113,7 +113,7 @@ export default class HomeHubExtension extends Extension {
         for (const id of rooms.flatMap(r => r.lights))
             tally[states.get(id)] = (tally[states.get(id)] ?? 0) + 1;
         const allLights = snap.states.filter(s => s.entity_id.startsWith('light.'));
-        console.log(`Home Hub [debug]: Licht-Zustände in Räumen: ${JSON.stringify(tally)}, ` +
+        console.log(`Home Bar [debug]: Licht-Zustände in Räumen: ${JSON.stringify(tally)}, ` +
             `Lichter gesamt: ${allLights.length}, davon erreichbar: ` +
             `${allLights.filter(s => s.state === 'on' || s.state === 'off').length}`);
     }

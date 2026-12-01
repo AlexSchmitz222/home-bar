@@ -3,7 +3,7 @@
 import Secret from 'gi://Secret';
 
 const SCHEMA = new Secret.Schema(
-    'org.gnome.shell.extensions.home-hub',
+    'org.gnome.shell.extensions.home-bar',
     Secret.SchemaFlags.NONE,
     {account: Secret.SchemaAttributeType.STRING}
 );
@@ -24,7 +24,7 @@ export function lookupToken() {
 export function storeToken(token) {
     return new Promise((resolve, reject) => {
         Secret.password_store(SCHEMA, ATTRS, Secret.COLLECTION_DEFAULT,
-            'Home Assistant Token (Home Hub)', token, null, (_src, res) => {
+            'Home Assistant Token (Home Bar)', token, null, (_src, res) => {
                 try {
                     resolve(Secret.password_store_finish(res));
                 } catch (e) {
