@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Token-Ablage im GNOME-Schlüsselbund (libsecret) statt im Klartext in GSettings.
+import Secret from 'gi://Secret';
+
+const SCHEMA = new Secret.Schema(
+    'org.gnome.shell.extensions.home-hub',
+    Secret.SchemaFlags.NONE,
+    {account: Secret.SchemaAttributeType.STRING}
+);
+const ATTRS = {account: 'home-assistant'};
+
+export function lookupToken() {
+    return new Promise((resolve, reject) => {
+        Secret.password_lookup(SCHEMA, ATTRS, null, (_src, res) => {
+            try {
+                resolve(Secret.password_lookup_finish(res));
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
+}
+
+export function storeToken(token) {
+    return new Promise((resolve, reject) => {
+        Secret.password_store(SCHEMA, ATTRS, Secret.COLLECTION_DEFAULT,
+            'Home Assistant Token (Home Hub)', token, null, (_src, res) => {
+                try {
+                    resolve(Secret.password_store_finish(res));
+                } catch (e) {
+                    reject(e);
+                }
+            });
+    });
+}
+
+export function clearToken() {
+    return new Promise((resolve, reject) => {
+        Secret.password_clear(SCHEMA, ATTRS, null, (_src, res) => {
+            try {
+                resolve(Secret.password_clear_finish(res));
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
+}

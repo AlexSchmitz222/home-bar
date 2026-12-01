@@ -1,0 +1,9 @@
+{
+  "uuid": "home-hub@alexschmitz222.github.io",
+  "name": "Home Hub",
+  "description": "Home Assistant und Music Assistant im GNOME-Panel: Geräte schalten, Lautsprecher steuern, Musik, Radio, Hörbücher und Podcasts suchen.",
+  "shell-version": ["49", "50"],
+  "settings-schema": "org.gnome.shell.extensions.home-hub",
+  "url": "https://github.com/alexschmitz222/home-hub",
+  "version": 1
+}

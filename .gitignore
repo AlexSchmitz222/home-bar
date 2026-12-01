@@ -1,0 +1,4 @@
+extension/schemas/gschemas.compiled
+*.zip
+!releases/*.zip
+node_modules/

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.home-hub" path="/org/gnome/shell/extensions/home-hub/">
+    <key name="server-url" type="s">
+      <default>'http://homeassistant.local:8123'</default>
+      <summary>Home-Assistant-URL</summary>
+    </key>
+    <key name="favorite-entities" type="as">
+      <default>[]</default>
+      <summary>Entitäten, die im Menü unter „Geräte“ erscheinen</summary>
+    </key>
+    <key name="search-limit" type="i">
+      <default>5</default>
+      <summary>Treffer pro Medientyp bei der Suche</summary>
+    </key>
+    <key name="token-serial" type="i">
+      <default>0</default>
+      <summary>Wird erhöht, wenn der Token im Schlüsselbund geändert wurde (löst Neuverbindung aus)</summary>
+    </key>
+  </schema>
+</schemalist>

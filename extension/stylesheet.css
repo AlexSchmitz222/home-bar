@@ -1,0 +1,12 @@
+.home-hub-controls {
+    spacing: 12px;
+}
+
+.home-hub-button {
+    padding: 6px 10px;
+    border-radius: 999px;
+}
+
+.home-hub-search {
+    min-width: 280px;
+}
