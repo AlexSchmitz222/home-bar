@@ -84,6 +84,16 @@ per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung
 4. **Gruppieren:** Im Player-Untermenü Schalter für andere Player derselben Familie → `join`/`unjoin`.
 5. **Zielplayer für die Suche** auswählbar machen, zuletzt gewählter wird gemerkt.
 6. **Cover-Art** aus `entity_picture` laden (über die Server-URL, mit Token).
-7. **MPRIS-Brücke** (separater Python-Dienst): MA-Player als MPRIS auf dem D-Bus,
-   damit media-deck sie ohne Änderung anzeigt. Dort ein Button „In Home Bar öffnen“.
+7. **MPRIS-Export** (entschieden 2026-12-01): Home Bar meldet die MA-Player **selbst** als MPRIS
+   auf dem Session-Bus an, direkt aus dem Shell-Prozess (`Gio.DBus.session.own_name` +
+   exportierte Objekte, in `disable()` wieder freigeben) – **kein** separater Python-Dienst.
+   So sehen media-deck, GNOMEs Medienanzeige, Sperrbildschirm und Medientasten die Player,
+   ohne dass die Extensions voneinander wissen. Keine direkte JS-Kopplung zwischen den Extensions.
+   - Busname `org.mpris.MediaPlayer2.homebar.<player>`, Pfad `/org/mpris/MediaPlayer2`,
+     Schnittstellen `org.mpris.MediaPlayer2` + `.Player` (inkl. `Volume`, `Raise` = Home-Bar-Menü öffnen).
+   - Zusatz-Schnittstelle `io.github.alexschmitz222.MediaDeck1` am selben Pfad:
+     `DeviceName` (s, z. B. „Wohnzimmer“) und `Remote` (b, true = spielt nicht an diesem PC).
+     media-deck liest sie optional; Vertrag steht in media-deck `HACKING.md` („Other sources“).
+   - Protokoll-/Zustandslogik (MA-State → MPRIS-Eigenschaften) in `lib/core/`, D-Bus-Export als
+     Adapter in `lib/platform/`.
 8. Bei vielen Entitäten `subscribe_entities` mit gefilterter Liste statt `subscribe_events`.
