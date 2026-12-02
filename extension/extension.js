@@ -8,10 +8,11 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {listRooms} from './lib/core/areas.js';
 import {describeError} from './lib/core/errors.js';
+import {tokenDecision} from './lib/core/keyring.js';
 import {loadSnapshot} from './lib/core/home.js';
 import {MusicAssistant} from './lib/core/musicAssistant.js';
-import {createConnection} from './lib/platform/glib.js';
-import {lookupToken} from './lib/platform/secret.js';
+import {createConnection, schedule} from './lib/platform/glib.js';
+import {keyringLocked, lookupToken, unlockKeyring} from './lib/platform/secret.js';
 import {HomeBarIndicator} from './ui/indicator.js';
 import {HomeBarQuickSettings} from './ui/quickToggle.js';
 
@@ -56,23 +57,34 @@ export default class HomeBarExtension extends Extension {
         });
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._quick);
         this._indicator.setStatus('Warte auf Schlüsselbund …');
+        this._acquireToken(generation);
+    }
 
+    /** Token holen; bei gesperrtem Schlüsselbund später erneut versuchen. */
+    async _acquireToken(generation) {
+        this._cancelRetry = null;
         let token = null;
-        let keyringError = null;
+        let locked = false;
+        let error = null;
         try {
-            token = await lookupToken();
+            // Erst nachsehen, ob gesperrt – lookupToken() könnte sonst bei jedem
+            // Versuch eine Passwortabfrage öffnen.
+            locked = await keyringLocked().catch(() => false);
+            if (!locked)
+                token = await lookupToken();
         } catch (e) {
-            keyringError = e;
+            error = e.message;
             console.error('Home Bar: Schlüsselbund nicht lesbar:', e);
         }
         // Während des Wartens deaktiviert oder neu gestartet? Dann abbrechen.
         if (generation !== this._generation || !this._settings)
             return;
 
-        if (!token) {
-            this._indicator.setStatus(keyringError
-                ? `Schlüsselbund nicht lesbar: ${keyringError.message}`
-                : 'Kein Token – bitte in den Einstellungen eintragen');
+        const decision = tokenDecision({token, locked, error});
+        this._indicator.setUnlockAction(locked ? () => this._unlock() : null);
+        if (!decision.connect) {
+            this._indicator.setStatus(decision.status);
+            this._cancelRetry = schedule(decision.retryMs, () => this._acquireToken(generation));
             return;
         }
         this._ha.setToken(token);
@@ -86,6 +98,20 @@ export default class HomeBarExtension extends Extension {
         this._ha.on('disconnected', () => this._indicator.setStatus('Verbindung getrennt …'));
         this._ha.on('error', text => this._indicator.setStatus(text));
         this._ha.start();
+    }
+
+    /** Menüeintrag „Schlüsselbund entsperren …“: Abfrage zeigen, danach sofort neu versuchen. */
+    async _unlock() {
+        const generation = this._generation;
+        try {
+            await unlockKeyring();
+        } catch (e) {
+            console.error('Home Bar: Entsperren fehlgeschlagen:', e);
+        }
+        if (generation !== this._generation || !this._cancelRetry)
+            return;
+        this._cancelRetry();
+        this._acquireToken(generation);
     }
 
     async _load(generation) {
@@ -156,6 +182,8 @@ export default class HomeBarExtension extends Extension {
 
     _stop() {
         this._generation++;
+        this._cancelRetry?.();
+        this._cancelRetry = null;
         this._ha?.offAll();
         this._ha?.stop();
         this._quick?.destroy();

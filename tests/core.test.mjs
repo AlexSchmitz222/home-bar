@@ -9,6 +9,7 @@ import * as ma from '../extension/lib/core/musicAssistant.js';
 import * as entities from '../extension/lib/core/entities.js';
 import * as areas from '../extension/lib/core/areas.js';
 import {loadSnapshot, snapshotSummary} from '../extension/lib/core/home.js';
+import * as keyring from '../extension/lib/core/keyring.js';
 
 // ------------------------------------------------------------ Attrappen
 
@@ -196,6 +197,17 @@ test('connectOnce: ready → auflösen, Fehler → ablehnen ohne Wiederholungshi
 });
 
 // ------------------------------------------------------------ Fehlertexte
+
+test('Token: gesperrter Schlüsselbund wartet statt aufzugeben', () => {
+    assert.deepEqual(keyring.tokenDecision({token: 'x'}), {connect: true});
+    const locked = keyring.tokenDecision({token: null, locked: true});
+    assert.equal(locked.status, keyring.KEYRING_LOCKED);
+    assert.ok(locked.retryMs <= 5000);
+    assert.match(keyring.tokenDecision({token: null, error: 'kaputt'}).status, /nicht lesbar: kaputt/);
+    const none = keyring.tokenDecision({token: null});
+    assert.equal(none.status, keyring.NO_TOKEN);
+    assert.ok(none.retryMs > locked.retryMs);
+});
 
 test('describeError', () => {
     assert.equal(describeError('Received WebSocket payload from the server larger than configured max-incoming-payload-size'),

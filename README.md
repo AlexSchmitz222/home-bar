@@ -24,7 +24,7 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 Aus der Release-ZIP (ohne Repo-Checkout):
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v4.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v5.shell-extension.zip
 ```
 
 Oder aus dem Repo (testet, packt und installiert):
@@ -59,6 +59,7 @@ extension/                GNOME-Shell-Extension (GNOME 49/50)
     entities.js               Beschriftungen, schaltbare Domains, Favoritenlisten
     musicAssistant.js         Music Assistant über die HA-Integration, Gruppieren
     errors.js, emitter.js     deutsche Fehlertexte, Ereignis-Verteiler
+    keyring.js                Token-Abfrage: warten, solange der Schlüsselbund gesperrt ist
   lib/platform/             dünne Adapter: glib.js (Soup-WebSocket, Timer), secret.js (libsecret)
   lib/prefsUi.js            Einstellungsfenster (ohne resource:///-Importe, testbar)
   ui/indicator.js           Panel-Menü: Räume, Geräte, Player, Suche
@@ -92,6 +93,10 @@ Schlüsselbund unter `~/.cache/home-bar-devshell` (Token dort einmal eintragen;
 `tools/devshell.sh --reset` löscht alles wieder).
 
 ## Bekannte Grenzen
+
+- Bei Anmeldung per Fingerabdruck (oder Auto-Login) bleibt der Schlüsselbund gesperrt.
+  Home Bar zeigt dann „Schlüsselbund gesperrt“ und verbindet sich von selbst, sobald er
+  entsperrt ist – oder sofort über „Schlüsselbund entsperren …“ im Menü.
 
 - Music Assistant legt für manche Geräte mehrere Player an; gleiche Namen bekommen im
   Menü den Entity-Namen angehängt.

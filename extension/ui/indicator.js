@@ -46,6 +46,10 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._status = new PopupMenu.PopupMenuItem('Verbinde …', {reactive: false});
         this._status.label.clutter_text.line_wrap = true;
         this.menu.addMenuItem(this._status);
+        this._unlockItem = new PopupMenu.PopupImageMenuItem('Schlüsselbund entsperren …', 'dialog-password-symbolic');
+        this._unlockItem.connect('activate', () => this._unlockAction?.());
+        this._unlockItem.visible = false;
+        this.menu.addMenuItem(this._unlockItem);
 
         this._roomsTitle = new PopupMenu.PopupSeparatorMenuItem('Räume');
         this.menu.addMenuItem(this._roomsTitle);
@@ -75,6 +79,12 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._status.visible = !!text;
         if (text)
             this._status.label.text = text;
+    }
+
+    /** fn: Menüeintrag „Schlüsselbund entsperren …“ zeigen; null blendet ihn aus. */
+    setUnlockAction(fn) {
+        this._unlockAction = fn;
+        this._unlockItem.visible = !!fn;
     }
 
     /** Aktueller Stand aller Entitäten (Map entity_id → State), auch für die Schnelleinstellungen. */
