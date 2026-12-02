@@ -53,16 +53,94 @@ export function parseSearchResponse(res) {
     return out;
 }
 
+// --- Gruppieren (mehrere Player spielen synchron) ----------------------
+
+/** MediaPlayerEntityFeature.GROUPING in Home Assistant */
+export const FEATURE_GROUPING = 524288;
+
+export const canGroup = state => ((state?.attributes?.supported_features ?? 0) & FEATURE_GROUPING) !== 0;
+
+/**
+ * Gruppe, in der ein Player steckt (Leiter zuerst), aus group_members.
+ * Ohne Gruppe: nur der Player selbst.
+ */
+export function groupOf(id, states) {
+    const own = states.get(id)?.attributes?.group_members ?? [];
+    if (own.length > 1)
+        return own;
+    // Manche Player melden die Gruppe nur am Leiter
+    for (const [otherId, s] of states) {
+        const members = s?.attributes?.group_members ?? [];
+        if (otherId !== id && members.length > 1 && members.includes(id))
+            return members;
+    }
+    return [id];
+}
+
+export const isGroupedWith = (a, b, states) => groupOf(a, states).includes(b);
+
+/**
+ * Familie eines Players (Hersteller des Geräts, z. B. „Sonos“): nur innerhalb einer
+ * Familie laufen Player synchron. → Map entity_id → Familie (fehlt, wenn unbekannt)
+ */
+export function playerFamilies(playerIds, entityRegistry, deviceRegistry) {
+    const maker = new Map(deviceRegistry.map(d => [d.id, d.manufacturer]));
+    const out = new Map();
+    for (const e of entityRegistry) {
+        const family = e.device_id ? maker.get(e.device_id) : null;
+        if (playerIds.has(e.entity_id) && family)
+            out.set(e.entity_id, family);
+    }
+    return out;
+}
+
+/**
+ * Player, mit denen id gruppiert werden kann: andere MA-Player, die Gruppieren
+ * können, aus derselben Familie (unbekannte Familie schließt nichts aus).
+ * Bereits gruppierte bleiben drin, damit man sie wieder lösen kann.
+ */
+export function groupCandidates(id, playerIds, states, families) {
+    if (!canGroup(states.get(id)))
+        return [];
+    const family = families.get(id);
+    return [...playerIds].filter(other => {
+        if (other === id || !canGroup(states.get(other)))
+            return false;
+        const f = families.get(other);
+        return !family || !f || f === family || isGroupedWith(id, other, states);
+    });
+}
+
+/**
+ * Was ein Schalter „id zusammen mit other“ auslöst:
+ * an  → join beim Leiter der bestehenden Gruppe (erst die von id, dann die von other),
+ *       sonst führt id
+ * aus → unjoin desjenigen, der nicht Leiter ist (sonst other)
+ * → {service: 'join', entity, members} | {service: 'unjoin', entity}
+ */
+export function groupAction(id, other, on, states) {
+    const group = groupOf(id, states);
+    if (on) {
+        const otherGroup = groupOf(other, states);
+        if (group.length === 1 && otherGroup.length > 1)
+            return {service: 'join', entity: otherGroup[0], members: [id]};
+        return {service: 'join', entity: group[0], members: [other]};
+    }
+    return {service: 'unjoin', entity: group[0] === other ? id : other};
+}
+
 export class MusicAssistant {
     constructor(ha) {
         this._ha = ha;
         this._entryId = null;
         this.playerIds = new Set();
+        this.families = new Map();
     }
 
     /** Aus bereits geladenen Daten (siehe loadSnapshot in home.js) übernehmen. */
-    init({entityRegistry, maEntries}) {
+    init({entityRegistry, deviceRegistry = [], maEntries}) {
         this.playerIds = new Set(findPlayers(entityRegistry));
+        this.families = playerFamilies(this.playerIds, entityRegistry, deviceRegistry);
         this._entryId = findEntryId(maEntries);
     }
 
@@ -103,6 +181,18 @@ export class MusicAssistant {
 
     unjoin(id) {
         return this._player('unjoin', id);
+    }
+
+    groupCandidates(id, states) {
+        return groupCandidates(id, this.playerIds, states, this.families);
+    }
+
+    /** Schalter „id zusammen mit other“ umgelegt. */
+    setGrouped(id, other, on, states) {
+        const action = groupAction(id, other, on, states);
+        return action.service === 'join'
+            ? this.join(action.entity, action.members)
+            : this.unjoin(action.entity);
     }
 
     // --- Bibliothek / Suche --------------------------------------------

@@ -1,10 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-.home-bar-controls {
-    spacing: 12px;
-}
-
-.home-bar-button {
-    padding: 6px 10px;
+.home-bar-mini {
+    padding: 4px;
+    margin-right: 2px;
     border-radius: 999px;
 }
 

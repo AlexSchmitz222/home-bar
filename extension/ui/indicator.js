@@ -13,7 +13,7 @@ import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import * as entities from '../lib/core/entities.js';
 import * as areas from '../lib/core/areas.js';
 import {describeError} from '../lib/core/errors.js';
-import {NOT_SET_UP_SHORT} from '../lib/core/musicAssistant.js';
+import * as ma from '../lib/core/musicAssistant.js';
 import {switchItem, syncSwitch} from './switchItem.js';
 
 const TYPE_ICONS = {
@@ -106,6 +106,9 @@ class HomeBarIndicator extends PanelMenu.Button {
 
         if (this._players.has(entityId))
             this._updatePlayer(entityId);
+        // Gruppen stehen an mehreren Playern – alle Gruppen-Schalter nachziehen
+        if (this._ma.isPlayer(entityId))
+            this._updateGroups();
         if (this._lightItems.has(entityId))
             this._updateLight(entityId);
         if (this._settings.get_strv('favorite-entities').includes(entityId))
@@ -266,7 +269,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         const ids = this._playersOutsideRooms();
         this._musicTitle.visible = !this._ma.available || ids.length > 0 || this._ma.playerIds.size === 0;
         if (!this._ma.available) {
-            this._addInfo(this._playersSection, NOT_SET_UP_SHORT);
+            this._addInfo(this._playersSection, ma.NOT_SET_UP_SHORT);
             return;
         }
         if (!this._ma.playerIds.size) {
@@ -315,9 +318,8 @@ class HomeBarIndicator extends PanelMenu.Button {
             menu = sub.menu;
         }
 
-        // Steuerleiste
-        const controls = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-        const box = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER, style_class: 'home-bar-controls'});
+        // Eine kompakte Zeile: ⏮ ⏯ ⏭ und Lautstärke
+        const row = new PopupMenu.PopupBaseMenuItem({activate: false});
         let playBtn = null;
         for (const [icon, fn, name] of [
             ['media-skip-backward-symbolic', () => this._ma.previous(id), 'Zurück'],
@@ -325,27 +327,23 @@ class HomeBarIndicator extends PanelMenu.Button {
             ['media-skip-forward-symbolic', () => this._ma.next(id), 'Weiter'],
         ]) {
             const btn = new St.Button({
-                child: new St.Icon({icon_name: icon}),
-                style_class: 'button home-bar-button',
+                child: new St.Icon({icon_name: icon, style_class: 'popup-menu-icon'}),
+                style_class: 'button home-bar-mini',
                 can_focus: true,
                 accessible_name: name,
+                y_align: Clutter.ActorAlign.CENTER,
             });
             btn.connect('clicked', () => this._call(fn()));
-            box.add_child(btn);
+            row.add_child(btn);
             playBtn ??= icon === 'media-playback-start-symbolic' ? btn : null;
         }
-        controls.add_child(box);
-        menu.addMenuItem(controls);
-
-        // Lautstärke
-        const volItem = new PopupMenu.PopupBaseMenuItem({activate: false});
-        volItem.add_child(new St.Icon({icon_name: 'audio-volume-medium-symbolic', style_class: 'popup-menu-icon'}));
         const slider = new Slider(0);
         slider.x_expand = true;
-        volItem.add_child(slider);
-        menu.addMenuItem(volItem);
+        slider.accessible_name = 'Lautstärke';
+        row.add_child(slider);
+        menu.addMenuItem(row);
 
-        const entry = {label, slider, playBtn, volTimeout: 0, updating: false};
+        const entry = {label, slider, playBtn, volTimeout: 0, updating: false, groupItems: new Map()};
         slider.connect('notify::value', () => {
             if (entry.updating)
                 return;
@@ -357,6 +355,22 @@ class HomeBarIndicator extends PanelMenu.Button {
                 this._call(this._ma.setVolume(id, slider.value));
             });
         });
+
+        // Gruppieren: Schalter für Player derselben Familie
+        const candidates = this._ma.groupCandidates(id, this._states);
+        if (candidates.length) {
+            const title = new PopupMenu.PopupMenuItem('Zusammen abspielen mit', {reactive: false});
+            title.label.style_class = 'home-bar-dim';
+            menu.addMenuItem(title);
+            for (const other of candidates) {
+                const name = this._playerNames?.get(other) ?? entities.friendlyName(this._states.get(other), other);
+                const item = switchItem(name, ma.isGroupedWith(id, other, this._states), on =>
+                    this._call(this._ma.setGrouped(id, other, on, this._states)));
+                item.setSensitive(!entities.isUnavailable(this._states.get(other)));
+                menu.addMenuItem(item);
+                entry.groupItems.set(other, item);
+            }
+        }
 
         this._players.set(id, entry);
         this._updatePlayer(id);
@@ -377,6 +391,15 @@ class HomeBarIndicator extends PanelMenu.Button {
             entry.updating = false;
         }
         this._updateSearchHint();
+    }
+
+    _updateGroups() {
+        for (const [id, entry] of this._players) {
+            for (const [other, item] of entry.groupItems) {
+                syncSwitch(item, ma.isGroupedWith(id, other, this._states));
+                item.setSensitive(!entities.isUnavailable(this._states.get(other)));
+            }
+        }
     }
 
     // --- Suche ---------------------------------------------------------

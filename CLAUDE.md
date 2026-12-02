@@ -28,6 +28,8 @@ Deshalb gilt für jede Änderung:
   `dynamicRows()` (Gruppe neu aufbauen bei Settings-Änderung), `iconButton()`.
 - Alle Timeouts/Signale in `disable()` bzw. `destroy()` aufräumen (EGO-Review-Regeln).
 - Keine synchronen Netzwerk- oder Keyring-Aufrufe im Shell-Prozess.
+- Menü-Schalter immer über `ui/switchItem.js` (`switchItem()`/`syncSwitch()`) und mit
+  `turn_on`/`turn_off`: `setToggleState()` löst in GNOME 50 selbst `toggled` aus (Flacker-Schleife).
 - `HAConnection` (`lib/core/haConnection.js`) erbt vom eigenen `Emitter` (`on()`/`off()`/`offAll()`),
   nicht von `Signals.EventEmitter` – so nutzen Shell **und** Einstellungen dieselbe Verbindung.
   Socket und Timer werden eingesteckt (`lib/platform/glib.js` → `createConnection()`).
@@ -81,7 +83,9 @@ per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung
 3. ~~**Quick Settings**~~ – erledigt (v2): `ui/quickToggle.js`, Raum in den Einstellungen
    wählbar (`quick-room`). Klick = Licht an/aus, Menü = einzelne Lichter, Lautstärke, Szenen
    (Szenen = `scene.*` mit Bereich, siehe `listRooms`).
-4. **Gruppieren:** Im Player-Untermenü Schalter für andere Player derselben Familie → `join`/`unjoin`.
+4. ~~**Gruppieren**~~ – erledigt (v4): „Zusammen abspielen mit“ unter jedem Player.
+   Familie = Hersteller des Geräts (Device-Registry), Kandidaten brauchen das
+   GROUPING-Feature; Regeln in `musicAssistant.js` (`groupCandidates`, `groupAction`).
 5. **Zielplayer für die Suche** auswählbar machen, zuletzt gewählter wird gemerkt.
 6. **Cover-Art** aus `entity_picture` laden (über die Server-URL, mit Token).
 7. **MPRIS-Export** (entschieden 2026-12-01): Home Bar meldet die MA-Player **selbst** als MPRIS

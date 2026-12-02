@@ -233,6 +233,51 @@ test('Music Assistant: Player, Eintrag, Suche', async () => {
     await assert.rejects(m.search('x'), /nicht eingerichtet/);
 });
 
+test('Music Assistant: Gruppieren', async () => {
+    const G = ma.FEATURE_GROUPING;
+    const p = (members = [], features = G) => ({state: 'idle', attributes: {supported_features: features, group_members: members}});
+    const ids = new Set(['media_player.wohn', 'media_player.kueche', 'media_player.bad', 'media_player.cast', 'media_player.alt']);
+    const states = new Map([
+        ['media_player.wohn', p(['media_player.wohn', 'media_player.kueche'])],  // Leiter
+        ['media_player.kueche', p([])],                                         // meldet Gruppe nicht selbst
+        ['media_player.bad', p()],
+        ['media_player.cast', p()],
+        ['media_player.alt', p([], 0)],                                         // kann nicht gruppieren
+    ]);
+    const families = ma.playerFamilies(ids,
+        [...ids].map(id => ({entity_id: id, device_id: id === 'media_player.cast' ? 'd2' : (id === 'media_player.bad' ? null : 'd1')})),
+        [{id: 'd1', manufacturer: 'Sonos'}, {id: 'd2', manufacturer: 'Google'}]);
+    assert.equal(families.get('media_player.wohn'), 'Sonos');
+    assert.equal(families.has('media_player.bad'), false);
+
+    assert.deepEqual(ma.groupOf('media_player.kueche', states), ['media_player.wohn', 'media_player.kueche']);
+    assert.deepEqual(ma.groupOf('media_player.bad', states), ['media_player.bad']);
+    assert.ok(ma.isGroupedWith('media_player.kueche', 'media_player.wohn', states));
+
+    // andere Familie (cast) und nicht gruppierbar (alt) fallen raus, unbekannte Familie (bad) bleibt
+    assert.deepEqual(ma.groupCandidates('media_player.wohn', ids, states, families),
+        ['media_player.kueche', 'media_player.bad']);
+    assert.deepEqual(ma.groupCandidates('media_player.alt', ids, states, families), []);
+
+    // Küche ist Mitglied: Bad kommt zum Leiter Wohnzimmer; Wohnzimmer lösen = Küche verlässt die Gruppe
+    assert.deepEqual(ma.groupAction('media_player.kueche', 'media_player.bad', true, states),
+        {service: 'join', entity: 'media_player.wohn', members: ['media_player.bad']});
+    assert.deepEqual(ma.groupAction('media_player.kueche', 'media_player.wohn', false, states),
+        {service: 'unjoin', entity: 'media_player.kueche'});
+    assert.deepEqual(ma.groupAction('media_player.wohn', 'media_player.kueche', false, states),
+        {service: 'unjoin', entity: 'media_player.kueche'});
+
+    // Bad allein, Küche in einer Gruppe: Bad kommt in deren Gruppe, statt den Leiter abzuwerben
+    assert.deepEqual(ma.groupAction('media_player.bad', 'media_player.kueche', true, states),
+        {service: 'join', entity: 'media_player.wohn', members: ['media_player.bad']});
+
+    const calls = [];
+    const m = new ma.MusicAssistant({callService: async (...a) => calls.push(a)});
+    await m.setGrouped('media_player.bad', 'media_player.cast', true, states);
+    assert.deepEqual(calls[0], ['media_player', 'join',
+        {target: {entity_id: 'media_player.bad'}, data: {group_members: ['media_player.cast']}}]);
+});
+
 // ------------------------------------------------------------ Entitäten
 
 test('Entitäten: Art, Beschriftung, Favoriten', () => {

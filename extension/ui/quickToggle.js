@@ -144,7 +144,7 @@ class RoomToggle extends QuickMenuToggle {
         row.add_child(slider);
         const playBtn = new St.Button({
             child: new St.Icon({icon_name: 'media-playback-start-symbolic', style_class: 'popup-menu-icon'}),
-            style_class: 'button home-bar-room-toggle',
+            style_class: 'button home-bar-mini',
             can_focus: true,
             accessible_name: 'Abspielen/Pause',
             y_align: Clutter.ActorAlign.CENTER,

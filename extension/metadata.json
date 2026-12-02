@@ -5,5 +5,5 @@
   "shell-version": ["49", "50"],
   "settings-schema": "org.gnome.shell.extensions.home-bar",
   "url": "https://github.com/alexschmitz222/home-bar",
-  "version": 3
+  "version": 4
 }
