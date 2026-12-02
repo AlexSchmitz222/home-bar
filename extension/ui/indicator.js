@@ -426,6 +426,16 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._searchItem.add_child(this._entry);
         this.menu.addMenuItem(this._searchItem);
 
+        // Zielplayer: Auswahl wird gemerkt (search-target), leer = automatisch
+        this._targetItem = new PopupMenu.PopupSubMenuMenuItem('', true);
+        this._targetItem.icon.icon_name = 'audio-speakers-symbolic';
+        this._targetItem.menu.connect('open-state-changed', (_m, open) => {
+            if (open)
+                this._fillTargets();
+        });
+        this.menu.addMenuItem(this._targetItem);
+        this._targetSettingId = this._settings.connect('changed::search-target', () => this._updateSearchHint());
+
         this._results = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._results);
 
@@ -438,10 +448,31 @@ class HomeBarIndicator extends PanelMenu.Button {
     _setSearchVisible(visible) {
         this._searchTitle.visible = visible;
         this._searchItem.visible = visible;
+        this._targetItem.visible = visible && this._ma.playerIds.size > 0;
+        if (visible)
+            this._updateSearchHint();
+    }
+
+    _target() {
+        return entities.targetPlayer(this._ma.playerIds, this._states, this._settings.get_string('search-target'));
+    }
+
+    _fillTargets() {
+        const menu = this._targetItem.menu;
+        menu.removeAll();
+        const preferred = this._settings.get_string('search-target');
+        for (const choice of entities.targetChoices(this._ma.playerIds, this._playerNames ?? new Map(), preferred)) {
+            const item = new PopupMenu.PopupMenuItem(choice.label);
+            item.setOrnament(choice.selected ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+            item.connect('activate', () => this._settings.set_string('search-target', choice.id));
+            menu.addMenuItem(item);
+        }
     }
 
     _updateSearchHint() {
-        const target = entities.targetPlayer(this._ma.playerIds, this._states);
+        const target = this._target();
+        this._targetItem.label.text = entities.targetLabel(target, this._playerNames ?? new Map(),
+            this._settings.get_string('search-target'));
         const name = this._states.get(target)?.attributes?.friendly_name;
         this._entry.hint_text = name
             ? `Suchen & abspielen auf ${name} …`
@@ -466,7 +497,7 @@ class HomeBarIndicator extends PanelMenu.Button {
                 const label = it.subtitle ? `${it.name} – ${it.subtitle}` : it.name;
                 const row = new PopupMenu.PopupImageMenuItem(label, TYPE_ICONS[it.type] ?? 'audio-x-generic-symbolic');
                 row.connect('activate', () => {
-                    const target = entities.targetPlayer(this._ma.playerIds, this._states);
+                    const target = this._target();
                     if (target)
                         this._call(this._ma.play(target, it));
                 });
@@ -505,6 +536,7 @@ class HomeBarIndicator extends PanelMenu.Button {
     }
 
     destroy() {
+        this._settings.disconnect(this._targetSettingId);
         for (const id of this._timeouts)
             GLib.source_remove(id);
         this._timeouts.clear();

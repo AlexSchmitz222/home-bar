@@ -86,7 +86,8 @@ per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung
 4. ~~**Gruppieren**~~ – erledigt (v4): „Zusammen abspielen mit“ unter jedem Player.
    Familie = Hersteller des Geräts (Device-Registry), Kandidaten brauchen das
    GROUPING-Feature; Regeln in `musicAssistant.js` (`groupCandidates`, `groupAction`).
-5. **Zielplayer für die Suche** auswählbar machen, zuletzt gewählter wird gemerkt.
+5. ~~**Zielplayer für die Suche**~~ – erledigt (v7): Untermenü „Abspielen auf“ unter dem
+   Suchfeld, Auswahl in `search-target` (leer = automatisch); Regeln `targetPlayer`/`targetChoices`.
 6. **Cover-Art** aus `entity_picture` laden (über die Server-URL, mit Token).
 7. **MPRIS-Export** (entschieden 2026-12-01): Home Bar meldet die MA-Player **selbst** als MPRIS
    auf dem Session-Bus an, direkt aus dem Shell-Prozess (`Gio.DBus.session.own_name` +

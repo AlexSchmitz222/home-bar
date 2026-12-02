@@ -95,10 +95,37 @@ export const playButtonIcon = state => state?.state === 'playing'
     ? 'media-playback-pause-symbolic'
     : 'media-playback-start-symbolic';
 
-/** Ziel für Suchergebnisse: spielender Player, sonst der erste. */
-export function targetPlayer(playerIds, states) {
+/**
+ * Ziel für Suchergebnisse: der gewählte Player (wenn es ihn gibt und er erreichbar ist),
+ * sonst der spielende, sonst der erste.
+ */
+export function targetPlayer(playerIds, states, preferred = '') {
     const ids = [...playerIds];
+    if (preferred && playerIds.has(preferred) && !isUnavailable(states.get(preferred)))
+        return preferred;
     return ids.find(id => states.get(id)?.state === 'playing') ?? ids[0] ?? null;
+}
+
+/**
+ * Auswahl „Abspielen auf“: Automatisch + alle Player, alphabetisch.
+ * names: Map id → Anzeigename (uniqueNames). → [{id, label, selected}]
+ */
+export function targetChoices(playerIds, names, preferred = '') {
+    const chosen = playerIds.has(preferred) ? preferred : '';
+    const players = [...playerIds]
+        .map(id => ({id, label: names.get(id) ?? id, selected: id === chosen}))
+        .sort((a, b) => a.label.localeCompare(b.label, 'de'));
+    return [{id: '', label: 'Automatisch (spielender Player)', selected: chosen === ''}, ...players];
+}
+
+/** Zeile über der Suche: „Abspielen auf: Küche“ bzw. „… automatisch (Küche)“. */
+export function targetLabel(target, names, preferred = '') {
+    const name = target ? names.get(target) ?? target : null;
+    if (!name)
+        return 'Abspielen auf: kein Player';
+    return preferred && preferred === target
+        ? `Abspielen auf: ${name}`
+        : `Abspielen auf: automatisch (${name})`;
 }
 
 /**

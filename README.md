@@ -15,7 +15,8 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 - **Gruppieren:** Pro Player Schalter für andere Player derselben Familie (z. B. Sonos),
   um mehrere Räume synchron zu beschallen.
 - **Suche:** Titel, Alben, Künstler, Playlists, Radio, Hörbücher und Podcasts.
-  Ein Klick spielt auf dem gerade laufenden Lautsprecher.
+  Ein Klick spielt auf dem Lautsprecher unter „Abspielen auf“ – fest gewählt (wird
+  gemerkt) oder automatisch auf dem gerade laufenden.
 - **Live:** Änderungen kommen sofort per WebSocket an, inklusive Auto-Reconnect.
 - **Sicher:** Der Token liegt im GNOME-Schlüsselbund, nicht im Klartext.
 
@@ -24,7 +25,7 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 Aus der Release-ZIP (ohne Repo-Checkout):
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v6.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v7.shell-extension.zip
 ```
 
 Oder aus dem Repo (testet, packt und installiert):

@@ -17,6 +17,10 @@
       <default>''</default>
       <summary>Raum (area_id) mit Schalter in den Schnelleinstellungen; leer = kein Schalter</summary>
     </key>
+    <key name="search-target" type="s">
+      <default>''</default>
+      <summary>Player (entity_id), auf dem Suchergebnisse spielen; leer = automatisch (spielender Player)</summary>
+    </key>
     <key name="search-limit" type="i">
       <default>5</default>
       <summary>Treffer pro Medientyp bei der Suche</summary>

@@ -319,6 +319,19 @@ test('Entitäten: Art, Beschriftung, Favoriten', () => {
     const states = new Map([['p.a', {state: 'idle'}], ['p.b', {state: 'playing'}]]);
     assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), states), 'p.b');
     assert.equal(entities.targetPlayer(new Set(), states), null);
+    // Gewählter Player hat Vorrang, außer er ist weg oder nicht erreichbar
+    assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), states, 'p.a'), 'p.a');
+    assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), states, 'p.weg'), 'p.b');
+    const down = new Map([...states, ['p.a', {state: 'unavailable'}]]);
+    assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), down, 'p.a'), 'p.b');
+
+    const names = new Map([['p.a', 'Wohnzimmer'], ['p.b', 'Bad']]);
+    assert.deepEqual(entities.targetChoices(new Set(['p.a', 'p.b']), names, 'p.a').map(c => [c.label, c.selected]),
+        [['Automatisch (spielender Player)', false], ['Bad', false], ['Wohnzimmer', true]]);
+    assert.equal(entities.targetChoices(new Set(['p.a']), names, 'p.weg')[0].selected, true);
+    assert.equal(entities.targetLabel('p.a', names, 'p.a'), 'Abspielen auf: Wohnzimmer');
+    assert.equal(entities.targetLabel('p.b', names, ''), 'Abspielen auf: automatisch (Bad)');
+    assert.equal(entities.targetLabel(null, names, ''), 'Abspielen auf: kein Player');
 
     const picks = entities.pickableEntities([
         {entity_id: 'light.z', attributes: {friendly_name: 'Zimmer'}},
