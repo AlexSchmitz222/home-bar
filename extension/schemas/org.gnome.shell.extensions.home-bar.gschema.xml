@@ -21,6 +21,10 @@
       <default>''</default>
       <summary>Player (entity_id), auf dem Suchergebnisse spielen; leer = automatisch (spielender Player)</summary>
     </key>
+    <key name="mpris-export" type="b">
+      <default>true</default>
+      <summary>Spielende Music-Assistant-Player als MPRIS-Player anmelden (Medienanzeige, media-deck, Medientasten)</summary>
+    </key>
     <key name="search-limit" type="i">
       <default>5</default>
       <summary>Treffer pro Medientyp bei der Suche</summary>

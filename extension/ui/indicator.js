@@ -314,15 +314,18 @@ class HomeBarIndicator extends PanelMenu.Button {
      */
     _addPlayer(id, menu, flat) {
         let label;
+        let icon;
         if (flat) {
             const head = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-            head.add_child(new St.Icon({icon_name: 'audio-speakers-symbolic', style_class: 'popup-menu-icon'}));
+            icon = new St.Icon({icon_name: 'audio-speakers-symbolic', style_class: 'popup-menu-icon'});
+            head.add_child(icon);
             label = new St.Label({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             head.add_child(label);
             menu.addMenuItem(head);
         } else {
             const sub = new PopupMenu.PopupSubMenuMenuItem('', true);
             sub.icon.icon_name = 'audio-speakers-symbolic';
+            icon = sub.icon;
             label = sub.label;
             menu.addMenuItem(sub);
             menu = sub.menu;
@@ -353,7 +356,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         row.add_child(slider);
         menu.addMenuItem(row);
 
-        const entry = {label, slider, playBtn, volTimeout: 0, updating: false, groupItems: new Map()};
+        const entry = {label, icon, slider, playBtn, volTimeout: 0, updating: false, groupItems: new Map()};
         slider.connect('notify::value', () => {
             if (entry.updating)
                 return;
@@ -386,6 +389,12 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._updatePlayer(id);
     }
 
+    /** Alle Player neu zeichnen (z. B. wenn ein Cover fertig geladen ist). */
+    refreshPlayers() {
+        for (const id of this._players.keys())
+            this._updatePlayer(id);
+    }
+
     _updatePlayer(id) {
         const entry = this._players.get(id);
         if (!entry)
@@ -393,6 +402,17 @@ class HomeBarIndicator extends PanelMenu.Button {
         const s = this._states.get(id);
         entry.label.text = entities.playerLabel(s, id, this._playerNames?.get(id));
         entry.playBtn.child.icon_name = entities.playButtonIcon(s);
+
+        // Cover statt Lautsprecher-Symbol, sobald es geladen ist
+        const cover = this.coverFor?.(s);
+        if (cover) {
+            entry.icon.gicon = cover.gicon;
+            entry.icon.icon_size = 32;
+        } else {
+            entry.icon.gicon = null;
+            entry.icon.icon_name = 'audio-speakers-symbolic';
+            entry.icon.icon_size = -1;
+        }
 
         const volume = s?.attributes?.volume_level;
         if (typeof volume === 'number' && !entry.volTimeout) {

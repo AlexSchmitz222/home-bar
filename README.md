@@ -14,6 +14,10 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
   in einer kompakten Zeile.
 - **Gruppieren:** Pro Player Schalter für andere Player derselben Familie (z. B. Sonos),
   um mehrere Räume synchron zu beschallen.
+- **Cover:** Das Albumcover ersetzt im Menü das Lautsprecher-Symbol.
+- **Medienanzeige:** Spielende Player erscheinen als MPRIS-Player in GNOMEs Medienanzeige,
+  auf dem Sperrbildschirm und in [media-deck](https://github.com/alexschmitz222/media-deck);
+  die Medientasten steuern sie mit (abschaltbar in den Einstellungen).
 - **Suche:** Titel, Alben, Künstler, Playlists, Radio, Hörbücher und Podcasts.
   Ein Klick spielt auf dem Lautsprecher unter „Abspielen auf“ – fest gewählt (wird
   gemerkt) oder automatisch auf dem gerade laufenden.
@@ -25,7 +29,7 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 Aus der Release-ZIP (ohne Repo-Checkout):
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v7.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v8.shell-extension.zip
 ```
 
 Oder aus dem Repo (testet, packt und installiert):
@@ -61,7 +65,11 @@ extension/                GNOME-Shell-Extension (GNOME 49/50)
     musicAssistant.js         Music Assistant über die HA-Integration, Gruppieren
     errors.js, emitter.js     deutsche Fehlertexte, Ereignis-Verteiler
     keyring.js                Token-Abfrage: warten, solange der Schlüsselbund gesperrt ist
-  lib/platform/             dünne Adapter: glib.js (Soup-WebSocket, Timer), secret.js (libsecret)
+    cover.js                  Cover-Quelle (Token nur an den HA-Server), LRU-Zwischenspeicher
+    mpris.js                  MA-Player → MPRIS-Eigenschaften, Befehle → HA-Dienste, Abgleich
+  lib/platform/             dünne Adapter: glib.js (Soup-WebSocket, Timer), secret.js (libsecret),
+                            covers.js (Bilder laden/ablegen), mpris.js (D-Bus-Export)
+  lib/media.js              Verdrahtung Cover + MPRIS (ohne Shell-Oberfläche)
   lib/prefsUi.js            Einstellungsfenster (ohne resource:///-Importe, testbar)
   ui/indicator.js           Panel-Menü: Räume, Geräte, Player, Suche
   ui/quickToggle.js         Schalter für den Lieblingsraum in den Schnelleinstellungen

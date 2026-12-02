@@ -7,6 +7,7 @@
 // Grundsatz: nichts abtippen müssen. Favoriten und Räume werden aus Listen der
 // echten Home-Assistant-Daten gewählt, nicht als ID eingetippt.
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import * as entities from './core/entities.js';
@@ -345,6 +346,16 @@ export function buildPreferences(window, settings) {
         rows.push(add);
         return rows;
     });
+
+    const mediaGroup = new Adw.PreferencesGroup({title: 'Medienanzeige'});
+    menuPage.add(mediaGroup);
+    const mprisRow = new Adw.SwitchRow({
+        title: 'Player in der Medienanzeige zeigen',
+        subtitle: 'Spielende Music-Assistant-Player erscheinen in GNOMEs Medienanzeige, auf dem ' +
+            'Sperrbildschirm und in media-deck; die Medientasten steuern sie dann mit.',
+    });
+    settings.bind('mpris-export', mprisRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+    mediaGroup.add(mprisRow);
 
     const searchGroup = new Adw.PreferencesGroup({title: 'Musiksuche'});
     menuPage.add(searchGroup);

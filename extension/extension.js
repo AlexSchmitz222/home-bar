@@ -15,6 +15,8 @@ import {createConnection, schedule} from './lib/platform/glib.js';
 import {keyringLocked, lookupToken, unlockKeyring} from './lib/platform/secret.js';
 import {HomeBarIndicator} from './ui/indicator.js';
 import {HomeBarQuickSettings} from './ui/quickToggle.js';
+import {Media} from './lib/media.js';
+import {friendlyName} from './lib/core/entities.js';
 
 export default class HomeBarExtension extends Extension {
     enable() {
@@ -26,6 +28,7 @@ export default class HomeBarExtension extends Extension {
             this._settings.connect('changed::favorite-entities', () => this._indicator?.renderDevices()),
             this._settings.connect('changed::hidden-areas', () => this._indicator?.renderAll()),
             this._settings.connect('changed::quick-room', () => this._renderQuickRoom()),
+            this._settings.connect('changed::mpris-export', () => this._restart()),
         ];
         this._start();
     }
@@ -90,10 +93,25 @@ export default class HomeBarExtension extends Extension {
         this._ha.setToken(token);
         this._indicator.setStatus('Verbinde …');
 
+        // Cover-Art und MPRIS-Export (Player in der Medienanzeige, media-deck, Medientasten)
+        this._media = new Media({
+            ha: this._ha,
+            getStates: () => this._indicator.states,
+            baseUrl: this._settings.get_string('server-url'),
+            getToken: () => token,
+            deviceName: id => this._rooms.find(r => r.players.includes(id))?.name ??
+                friendlyName(this._indicator.states.get(id), id),
+            onCoverLoaded: () => this._indicator?.refreshPlayers(),
+            onRaise: () => this._indicator?.menu.open(),
+            exportMpris: this._settings.get_boolean('mpris-export'),
+        });
+        this._indicator.coverFor = state => this._media?.cover(state) ?? null;
+
         this._ha.on('ready', () => this._load(generation));
         this._ha.on('state-changed', data => {
             this._indicator.updateState(data.entity_id, data.new_state);
             this._quick.toggle.updateState(data.entity_id);
+            this._media?.update(data.entity_id);
         });
         this._ha.on('disconnected', () => this._indicator.setStatus('Verbindung getrennt …'));
         this._ha.on('error', text => this._indicator.setStatus(text));
@@ -129,6 +147,7 @@ export default class HomeBarExtension extends Extension {
             this._indicator.setData(snap.states, rooms);
             this._rooms = rooms;
             this._renderQuickRoom();
+            this._media?.setPlayers(this._ma.playerIds);
             this._indicator.setStatus(snap.warnings.join('\n') || null);
             if (debug === 'open') // tools/devshell.sh: Menü für Screenshots aufklappen
                 this._indicator.openForDebug();
@@ -186,6 +205,8 @@ export default class HomeBarExtension extends Extension {
         this._cancelRetry = null;
         this._ha?.offAll();
         this._ha?.stop();
+        this._media?.destroy();
+        this._media = null;
         this._quick?.destroy();
         this._indicator?.destroy();
         this._ha = null;

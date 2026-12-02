@@ -10,6 +10,8 @@ import * as entities from '../extension/lib/core/entities.js';
 import * as areas from '../extension/lib/core/areas.js';
 import {loadSnapshot, snapshotSummary} from '../extension/lib/core/home.js';
 import * as keyring from '../extension/lib/core/keyring.js';
+import {coverSource, CoverCache} from '../extension/lib/core/cover.js';
+import * as mpris from '../extension/lib/core/mpris.js';
 
 // ------------------------------------------------------------ Attrappen
 
@@ -476,3 +478,135 @@ test('Emitter: fehlerhafter Handler blockiert die anderen nicht', async () => {
 });
 
 await flush();
+
+// ------------------------------------------------------------ Cover
+
+test('Cover: Quelle, Token nur an den eigenen Server', () => {
+    const base = 'http://ha.local:8123';
+    const at = pic => ({attributes: {entity_picture: pic}});
+    assert.deepEqual(coverSource(at('/api/media_player_proxy/media_player.x?token=a'), base),
+        {url: 'http://ha.local:8123/api/media_player_proxy/media_player.x?token=a', auth: true});
+    assert.deepEqual(coverSource(at('http://ma.local:8095/imageproxy?path=x'), base),
+        {url: 'http://ma.local:8095/imageproxy?path=x', auth: false});
+    assert.equal(coverSource(at('HTTP://HA.local:8123/x'), base).auth, true);
+    assert.equal(coverSource(at('http://ha.local:8123.evil.com/x'), base).auth, false);
+    assert.equal(coverSource({attributes: {}}, base), null);
+    assert.equal(coverSource(at('relativ.jpg'), base), null);
+});
+
+test('Cover: Zwischenspeicher lädt einmal, verdrängt alte, merkt Fehler', async () => {
+    const loads = [];
+    const evicted = [];
+    const loaded = [];
+    const cache = new CoverCache({
+        size: 2,
+        load: async ({url}) => {
+            loads.push(url);
+            if (url === 'kaputt')
+                throw new Error('404');
+            return `bild:${url}`;
+        },
+        evict: v => evicted.push(v),
+        onLoaded: url => loaded.push(url),
+    });
+    const tick = () => new Promise(r => setTimeout(r, 0));
+    assert.equal(cache.get({url: 'a'}), null);
+    assert.equal(cache.get({url: 'a'}), null);   // läuft schon
+    await tick();
+    assert.equal(cache.get({url: 'a'}), 'bild:a');
+    assert.deepEqual(loaded, ['a']);
+    cache.get({url: 'b'});
+    await tick();
+    cache.get({url: 'a'});                        // a zuletzt benutzt → b fliegt zuerst
+    cache.get({url: 'c'});
+    await tick();
+    assert.deepEqual(evicted, ['bild:b']);
+    cache.get({url: 'kaputt'});
+    await tick();
+    cache.get({url: 'kaputt'});
+    await tick();
+    assert.deepEqual(loads, ['a', 'b', 'c', 'kaputt']);
+    cache.clear();
+    assert.deepEqual(evicted.sort(), ['bild:a', 'bild:b', 'bild:c']);
+    assert.equal(cache.get({url: 'a'}), null);
+});
+
+// ------------------------------------------------------------ MPRIS
+
+const F = mpris.FEATURES;
+const playing = (extra = {}) => ({
+    state: 'playing',
+    attributes: {
+        supported_features: F.PAUSE | F.PLAY | F.NEXT_TRACK | F.PREVIOUS_TRACK | F.SEEK,
+        media_title: 'Song', media_artist: 'Band', media_album_name: 'Platte',
+        media_duration: 200, media_position: 10, media_position_updated_at: '2026-12-02T12:00:00Z',
+        volume_level: 0.4, ...extra,
+    },
+});
+const T0 = Date.parse('2026-12-02T12:00:00Z');
+
+test('MPRIS: Busname, Export-Regel, Eigenschaften', () => {
+    assert.equal(mpris.busName('media_player.wohn_zimmer'), 'org.mpris.MediaPlayer2.homebar.wohn_zimmer');
+    assert.equal(mpris.busName('media_player.2og-bad'), 'org.mpris.MediaPlayer2.homebar._2og_bad');
+    assert.ok(mpris.shouldExport(playing()));
+    assert.ok(mpris.shouldExport({state: 'paused'}));
+    assert.ok(!mpris.shouldExport({state: 'idle'}));
+    assert.ok(!mpris.shouldExport(undefined));
+
+    const props = mpris.playerProperties(playing(), 'file:///tmp/c');
+    assert.equal(props.PlaybackStatus, 'Playing');
+    assert.deepEqual(props.Metadata['xesam:artist'], ['Band']);
+    assert.equal(props.Metadata['mpris:length'], 200e6);
+    assert.equal(props.Metadata['mpris:artUrl'], 'file:///tmp/c');
+    assert.match(props.Metadata['mpris:trackid'], /^\/io\/github\/alexschmitz222\/HomeBar\/track\/[0-9a-f]+$/);
+    assert.equal(props.Volume, 0.4);
+    assert.ok(props.CanSeek && props.CanGoNext && props.CanPause);
+    assert.equal(mpris.playerProperties({state: 'unavailable'}).CanControl, false);
+    assert.equal(mpris.trackId({state: 'idle', attributes: {}}), mpris.NO_TRACK);
+    assert.equal(mpris.trackId(playing()), mpris.trackId(playing({volume_level: 1})));
+    assert.notEqual(mpris.trackId(playing()), mpris.trackId(playing({media_title: 'Anderer'})));
+
+    // Position läuft beim Abspielen weiter, nicht über das Ende hinaus
+    assert.equal(mpris.position(playing(), T0 + 5000), 15e6);
+    assert.equal(mpris.position({...playing(), state: 'paused'}, T0 + 5000), 10e6);
+    assert.equal(mpris.position(playing(), T0 + 999e3), 200e6);
+});
+
+test('MPRIS: Befehle → Home-Assistant-Dienste', () => {
+    const s = playing();
+    assert.deepEqual(mpris.commandToService('PlayPause', [], s, T0), {domain: 'media_player', service: 'media_play_pause', data: {}});
+    assert.deepEqual(mpris.commandToService('Seek', [5e6], s, T0).data, {seek_position: 15});
+    assert.deepEqual(mpris.commandToService('Seek', [-60e6], s, T0).data, {seek_position: 0});
+    assert.deepEqual(mpris.commandToService('Volume', [1.7], s, T0).data, {volume_level: 1});
+    assert.deepEqual(mpris.commandToService('SetPosition', [mpris.trackId(s), 30e6], s, T0).data, {seek_position: 30});
+    assert.equal(mpris.commandToService('SetPosition', ['/falsch', 30e6], s, T0), null);
+    assert.equal(mpris.commandToService('SetPosition', [mpris.trackId(s), 999e6], s, T0), null);
+    assert.equal(mpris.commandToService('OpenUri', ['x'], s, T0), null);
+});
+
+test('MPRIS: Abgleich meldet an, ändert nur Geändertes, meldet ab', () => {
+    const calls = [];
+    const sync = new mpris.MprisSync({
+        server: {
+            add: (id, name, props) => calls.push(['add', id, name, props.deck]),
+            update: (id, changes) => calls.push(['update', id, changes]),
+            remove: id => calls.push(['remove', id]),
+        },
+        deviceName: () => 'Wohnzimmer',
+    });
+    sync.update('media_player.wohn', {state: 'idle'});
+    assert.equal(calls.length, 0);
+    sync.update('media_player.wohn', playing());
+    assert.deepEqual(calls[0], ['add', 'media_player.wohn', 'org.mpris.MediaPlayer2.homebar.wohn',
+        {DeviceName: 'Wohnzimmer', Remote: true}]);
+    sync.update('media_player.wohn', playing());
+    assert.equal(calls.length, 1); // nichts geändert
+    sync.update('media_player.wohn', playing({volume_level: 0.8}));
+    assert.deepEqual(calls[1], ['update', 'media_player.wohn', {player: {Volume: 0.8}}]);
+    sync.update('media_player.wohn', {state: 'off'});
+    assert.deepEqual(calls[2], ['remove', 'media_player.wohn']);
+    sync.update('media_player.wohn', playing());
+    sync.removeAll();
+    assert.deepEqual(calls.at(-1), ['remove', 'media_player.wohn']);
+    assert.deepEqual(sync.exportedIds, []);
+});

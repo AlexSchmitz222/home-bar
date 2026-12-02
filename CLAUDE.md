@@ -88,8 +88,11 @@ per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung
    GROUPING-Feature; Regeln in `musicAssistant.js` (`groupCandidates`, `groupAction`).
 5. ~~**Zielplayer für die Suche**~~ – erledigt (v7): Untermenü „Abspielen auf“ unter dem
    Suchfeld, Auswahl in `search-target` (leer = automatisch); Regeln `targetPlayer`/`targetChoices`.
-6. **Cover-Art** aus `entity_picture` laden (über die Server-URL, mit Token).
-7. **MPRIS-Export** (entschieden 2026-12-01): Home Bar meldet die MA-Player **selbst** als MPRIS
+6. ~~**Cover-Art**~~ – erledigt (v8): `core/cover.js` (Token nur an den HA-Host),
+   `platform/covers.js` legt Bilder unter `~/.cache/home-bar/covers/` ab (Menü-Symbol + `mpris:artUrl`).
+7. ~~**MPRIS-Export**~~ – erledigt (v8): `core/mpris.js` (`MprisSync`), `platform/mpris.js`
+   (eine Busverbindung pro Player), `lib/media.js`; nur spielende/pausierte Player, Schalter
+   `mpris-export`. Entscheidung (2026-12-01): Home Bar meldet die MA-Player **selbst** als MPRIS
    auf dem Session-Bus an, direkt aus dem Shell-Prozess (`Gio.DBus.session.own_name` +
    exportierte Objekte, in `disable()` wieder freigeben) – **kein** separater Python-Dienst.
    So sehen media-deck, GNOMEs Medienanzeige, Sperrbildschirm und Medientasten die Player,
