@@ -61,7 +61,7 @@ export default class HomeBarExtension extends Extension {
     }
 
     /** Token holen; bei gesperrtem Schlüsselbund später erneut versuchen. */
-    async _acquireToken(generation) {
+    async _acquireToken(generation, attempt = 0) {
         this._cancelRetry = null;
         let token = null;
         let locked = false;
@@ -80,11 +80,11 @@ export default class HomeBarExtension extends Extension {
         if (generation !== this._generation || !this._settings)
             return;
 
-        const decision = tokenDecision({token, locked, error});
+        const decision = tokenDecision({token, locked, error, attempt});
         this._indicator.setUnlockAction(locked ? () => this._unlock() : null);
         if (!decision.connect) {
             this._indicator.setStatus(decision.status);
-            this._cancelRetry = schedule(decision.retryMs, () => this._acquireToken(generation));
+            this._cancelRetry = schedule(decision.retryMs, () => this._acquireToken(generation, attempt + 1));
             return;
         }
         this._ha.setToken(token);

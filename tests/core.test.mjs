@@ -202,7 +202,8 @@ test('Token: gesperrter Schlüsselbund wartet statt aufzugeben', () => {
     assert.deepEqual(keyring.tokenDecision({token: 'x'}), {connect: true});
     const locked = keyring.tokenDecision({token: null, locked: true});
     assert.equal(locked.status, keyring.KEYRING_LOCKED);
-    assert.ok(locked.retryMs <= 5000);
+    assert.equal(locked.retryMs, 1000);
+    assert.equal(keyring.tokenDecision({token: null, locked: true, attempt: 500}).retryMs, 5000);
     assert.match(keyring.tokenDecision({token: null, error: 'kaputt'}).status, /nicht lesbar: kaputt/);
     const none = keyring.tokenDecision({token: null});
     assert.equal(none.status, keyring.NO_TOKEN);
