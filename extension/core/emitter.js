@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Minimaler Ereignis-Verteiler für den Kern – ohne GNOME-Abhängigkeit
-// (statt Signals.EventEmitter aus resource:///), damit der Kern auch in den
-// Einstellungen, in node-Tests und auf anderen Desktops läuft.
+// Minimal event emitter for the core – without GNOME dependencies (instead of
+// Signals.EventEmitter from resource:///), so the core also runs in the preferences,
+// in node tests and on other desktops.
 
 export class Emitter {
     constructor() {
@@ -10,7 +10,7 @@ export class Emitter {
         this._nextHandlerId = 1;
     }
 
-    /** Gibt eine ID zurück, mit der sich der Handler über off() abmelden lässt. */
+    /** Returns an ID that removes the handler again via off(). */
     on(name, fn) {
         const id = this._nextHandlerId++;
         this._handlers.set(id, {name, fn});
@@ -32,8 +32,8 @@ export class Emitter {
             try {
                 h.fn(...args);
             } catch (e) {
-                // Ein fehlerhafter Handler darf die anderen nicht blockieren
-                console.error(`Home Bar: Fehler im Handler für „${name}“:`, e);
+                // A failing handler must not block the others
+                console.error(`Home Bar: error in handler for "${name}":`, e);
             }
         }
     }

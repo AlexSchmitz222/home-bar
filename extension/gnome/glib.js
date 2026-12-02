@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Plattform-Adapter (GLib/Soup) für den Kern: WebSocket und Timer.
-// Wird von Shell-Extension und Einstellungen gleichermaßen genutzt; keine
-// Shell-Importe. Für einen anderen Desktop/Laufzeit nur diese Datei ersetzen.
+// Platform adapter (GLib/Soup) for the core: WebSocket and timers.
+// Used by the shell extension and the preferences alike; no shell imports.
+// For another desktop or runtime, only this file needs replacing.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
 import {HAConnection} from '../core/haConnection.js';
 
-// Soup begrenzt Nachrichten auf 128 KiB – get_states und die Registries
-// größerer Installationen sind deutlich größer.
+// Soup limits messages to 128 KiB – get_states and the registries of larger
+// installations are much bigger.
 const MAX_PAYLOAD_BYTES = 64 * 1024 * 1024;
-// Tote Verbindungen (WLAN weg, Suspend) erkennen statt ewig zu warten
+// Detect dead connections (Wi-Fi gone, suspend) instead of waiting forever
 const KEEPALIVE_SECONDS = 30;
 
-/** schedule(ms, fn) → cancel(); cancel() ist auch nach dem Auslösen harmlos. */
+/** schedule(ms, fn) → cancel(); cancel() is harmless even after firing. */
 export function schedule(ms, fn) {
     let id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
         id = 0;
@@ -29,7 +29,7 @@ export function schedule(ms, fn) {
     };
 }
 
-/** Siehe Adapter-Beschreibung in core/haConnection.js. */
+/** See the adapter description in core/haConnection.js. */
 export function openSocket(url, {onOpen, onMessage, onClose, onFail}) {
     const session = new Soup.Session();
     const cancellable = new Gio.Cancellable();
@@ -46,10 +46,12 @@ export function openSocket(url, {onOpen, onMessage, onClose, onFail}) {
     let msg = null;
     try {
         msg = Soup.Message.new('GET', url);
-    } catch {}
+    } catch {
+        // invalid URL, handled below
+    }
     if (!msg) {
-        // Asynchron melden, damit der Aufrufer den Socket schon kennt
-        schedule(0, () => onFail(new Error(`Ungültige URL: ${url}`)));
+        // Report asynchronously, so the caller already has the socket
+        schedule(0, () => onFail(new Error(`Invalid URL: ${url}`)));
         return {send() {}, close() {}};
     }
 
@@ -77,7 +79,7 @@ export function openSocket(url, {onOpen, onMessage, onClose, onFail}) {
                 if (!closedByUs)
                     onClose();
             }),
-            conn.connect('error', (_c, err) => console.warn(`Home Bar: WebSocket-Fehler: ${err.message}`)),
+            conn.connect('error', (_c, err) => console.warn(`Home Bar: WebSocket error: ${err.message}`)),
         ];
         onOpen();
     });

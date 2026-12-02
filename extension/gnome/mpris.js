@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Plattform-Adapter: Player als MPRIS auf dem Session-Bus anmelden.
-// Jeder Player braucht eine eigene Busverbindung, weil MPRIS für alle denselben
-// Objektpfad vorschreibt. Was angemeldet wird und mit welchen Werten, entscheidet
-// core/mpris.js (MprisSync); hier wird nur exportiert. Keine Shell-Importe.
+// Platform adapter: export players over MPRIS on the session bus.
+// Every player needs its own bus connection, because MPRIS prescribes the same
+// object path for all of them. What is exported, with which values, is decided by
+// core/mpris.js (MprisSync); this file only exports. No shell imports.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
@@ -72,9 +72,9 @@ const pack = (name, value) => name === 'Metadata'
     : new GLib.Variant(TYPES[name], value);
 
 /**
- * Adresse des Session-Busses ohne blockierenden Aufruf: aus der Umgebung der Shell,
- * sonst der übliche systemd-Pfad. (Gio.dbus_address_get_for_bus_sync könnte blockieren
- * oder einen Bus starten.)
+ * Address of the session bus without a blocking call: from the shell's environment,
+ * otherwise the usual systemd path. (Gio.dbus_address_get_for_bus_sync could block
+ * or start a bus.)
  */
 function sessionBusAddress() {
     const env = GLib.getenv('DBUS_SESSION_BUS_ADDRESS');
@@ -85,14 +85,14 @@ function sessionBusAddress() {
 }
 
 /**
- * onCommand(id, method, args) – Methodenaufruf oder Volume-Setzen von außen
+ * onCommand(id, method, args) – method call or Volume set from outside
  * (method 'Raise' | 'Play' | … | 'Volume'); getPosition(id) → µs.
  */
 export class MprisServer {
     constructor({onCommand, getPosition}) {
         this._onCommand = onCommand;
         this._getPosition = getPosition;
-        this._players = new Map(); // id → Eintrag
+        this._players = new Map(); // id → entry
         this._address = null;
     }
 
@@ -102,7 +102,7 @@ export class MprisServer {
         this._players.set(id, entry);
         this._address ??= sessionBusAddress();
         if (!this._address) {
-            console.warn('Home Bar: Adresse des Session-Busses unbekannt – MPRIS-Export aus');
+            console.warn('Home Bar: session bus address unknown – MPRIS export off');
             return;
         }
         const flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT |
@@ -112,7 +112,7 @@ export class MprisServer {
             try {
                 connection = Gio.DBusConnection.new_for_address_finish(res);
             } catch (e) {
-                console.warn(`Home Bar: MPRIS-Verbindung für ${id} fehlgeschlagen: ${e.message}`);
+                console.warn(`Home Bar: MPRIS connection for ${id} failed: ${e.message}`);
                 return;
             }
             if (entry.closed) {
@@ -148,7 +148,7 @@ export class MprisServer {
             SetPosition: (trackId, position) => command('SetPosition', trackId, position),
             OpenUri: () => {},
         };
-        // Lese-Eigenschaften aus dem jeweils aktuellen Stand; Position live, Volume auch schreibbar
+        // Readable properties from the current values; Position live, Volume also writable
         const getPosition = this._getPosition;
         for (const name of Object.keys(p.player)) {
             Object.defineProperty(player, name, {
@@ -169,10 +169,10 @@ export class MprisServer {
         }
         entry.ownerId = Gio.bus_own_name_on_connection(entry.connection, busName,
             Gio.BusNameOwnerFlags.NONE, null,
-            () => console.warn(`Home Bar: Busname ${busName} nicht verfügbar`));
+            () => console.warn(`Home Bar: bus name ${busName} not available`));
     }
 
-    /** changes: {root?, player?, deck?} mit geänderten Werten. */
+    /** changes: {root?, player?, deck?} with the changed values. */
     update(id, changes) {
         const entry = this._players.get(id);
         if (!entry)
@@ -185,7 +185,7 @@ export class MprisServer {
         }
     }
 
-    /** Sprung der Wiedergabeposition melden (Signal Seeked). */
+    /** Report a jump in the playback position (Seeked signal). */
     seeked(id, positionUs) {
         const player = this._players.get(id)?.exported.find(([key]) => key === 'player')?.[1];
         player?.emit_signal('Seeked', new GLib.Variant('(x)', [positionUs]));
@@ -210,7 +210,7 @@ export class MprisServer {
     }
 }
 
-/** Eigene Kopie der Werte, damit update() den Stand von MprisSync nicht verändert. */
+/** Own copy of the values, so update() does not change MprisSync's state. */
 function structuredCloneProps(props) {
     return JSON.parse(JSON.stringify(props));
 }

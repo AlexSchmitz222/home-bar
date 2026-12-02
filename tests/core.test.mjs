@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Tests für den desktop-neutralen Kern. Start: node --test tests/
+// Tests for the desktop-neutral core. Run: node --test tests/
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {HAConnection, connectOnce, normalizeBaseUrl, websocketUrl} from '../extension/lib/core/haConnection.js';
-import {describeError} from '../extension/lib/core/errors.js';
-import * as ma from '../extension/lib/core/musicAssistant.js';
-import * as entities from '../extension/lib/core/entities.js';
-import * as areas from '../extension/lib/core/areas.js';
-import {loadSnapshot, snapshotSummary} from '../extension/lib/core/home.js';
-import * as keyring from '../extension/lib/core/keyring.js';
-import {coverSource, CoverCache, RETRY_MS} from '../extension/lib/core/cover.js';
-import * as mpris from '../extension/lib/core/mpris.js';
-import {setTranslator} from '../extension/lib/core/i18n.js';
+import {HAConnection, connectOnce, normalizeBaseUrl, websocketUrl} from '../extension/core/haConnection.js';
+import {describeError} from '../extension/core/errors.js';
+import * as ma from '../extension/core/musicAssistant.js';
+import * as entities from '../extension/core/entities.js';
+import * as areas from '../extension/core/areas.js';
+import {loadSnapshot, snapshotSummary} from '../extension/core/home.js';
+import * as keyring from '../extension/core/keyring.js';
+import {coverSource, CoverCache, RETRY_MS} from '../extension/core/cover.js';
+import * as mpris from '../extension/core/mpris.js';
+import {setTranslator} from '../extension/core/i18n.js';
 import {useGerman} from './german.mjs';
 
-// Die Tests prüfen die Texte, die deutschsprachige Nutzer sehen (aus po/de.po)
+// The tests check the texts German-speaking users see (from po/de.po); the fixtures
+// model a German home, hence the German room and entity names
 useGerman();
 
-// ------------------------------------------------------------ Attrappen
+// ------------------------------------------------------------ Fakes
 
-/** Timer, die nur auf Zuruf laufen. */
+/** Timers that only run when told to. */
 function fakeClock() {
     const timers = [];
     return {
@@ -30,7 +31,7 @@ function fakeClock() {
             timers.push(t);
             return () => (t.active = false);
         },
-        /** Alle aktiven Timer mit genau dieser Dauer auslösen. */
+        /** Fire all active timers with exactly this duration. */
         fire(ms) {
             for (const t of timers.filter(x => x.active && x.ms === ms)) {
                 t.active = false;
@@ -41,7 +42,7 @@ function fakeClock() {
     };
 }
 
-/** Socket-Attrappe: zeichnet Gesendetes auf, Server-Antworten per server(). */
+/** Fake socket: records what was sent, server replies via server(). */
 function fakeSockets() {
     const sockets = [];
     const openSocket = (url, handlers) => {
@@ -73,7 +74,7 @@ const flush = () => new Promise(r => setImmediate(r));
 
 // ------------------------------------------------------------ URL
 
-test('normalizeBaseUrl: Schema ergänzen, Pfade abschneiden, Unsinn ablehnen', () => {
+test('normalizeBaseUrl: add scheme, strip paths, reject garbage', () => {
     assert.equal(normalizeBaseUrl('homeassistant.local:8123'), 'http://homeassistant.local:8123');
     assert.equal(normalizeBaseUrl(' https://ha.example.org/lovelace/0 '), 'https://ha.example.org');
     assert.equal(normalizeBaseUrl('http://192.168.1.10:8123/'), 'http://192.168.1.10:8123');
@@ -86,9 +87,9 @@ test('normalizeBaseUrl: Schema ergänzen, Pfade abschneiden, Unsinn ablehnen', (
     assert.equal(websocketUrl('ha.local:8123'), 'ws://ha.local:8123/api/websocket');
 });
 
-// ------------------------------------------------------------ Verbindung
+// ------------------------------------------------------------ Connection
 
-test('Anmeldung, Abo und Request/Antwort', async () => {
+test('auth, subscription and request/response', async () => {
     const {conn, sock, events} = connected();
     assert.deepEqual(sock.sent[0], {type: 'auth', access_token: 'geheim'});
     assert.equal(sock.sent[1].type, 'subscribe_events');
@@ -108,7 +109,7 @@ test('Anmeldung, Abo und Request/Antwort', async () => {
     await assert.rejects(q, /Service not found/);
 });
 
-test('Gebündelte Nachrichten (Array) und state_changed', () => {
+test('bundled messages (array) and state_changed', () => {
     const {sock, events} = connected();
     sock.server([
         {type: 'event', event: {event_type: 'state_changed', data: {entity_id: 'light.a'}}},
@@ -117,7 +118,7 @@ test('Gebündelte Nachrichten (Array) und state_changed', () => {
     assert.deepEqual(events.filter(e => e[0] === 'state-changed').map(e => e[1].entity_id), ['light.a', 'light.b']);
 });
 
-test('Request-Timeout und offene Requests beim Trennen', async () => {
+test('request timeout and pending requests on disconnect', async () => {
     const {conn, clock, sock, events} = connected();
     const slow = conn.getStates();
     clock.fire(30_000);
@@ -131,7 +132,7 @@ test('Request-Timeout und offene Requests beim Trennen', async () => {
     await assert.rejects(conn.getStates(), /Nicht verbunden/);
 });
 
-test('Wiederverbinden mit wachsender Pause, Zähler nach Erfolg zurück', () => {
+test('reconnect with growing delay, counter reset after success', () => {
     const {conn, clock, net, sock, events} = connected();
     sock.handlers.onClose();
     assert.deepEqual(clock.pending().filter(ms => ms >= 5000 && ms !== 30_000), [5000]);
@@ -146,7 +147,7 @@ test('Wiederverbinden mit wachsender Pause, Zähler nach Erfolg zurück', () => 
     assert.match(events.at(-1)[1], /in 5 s/);
 });
 
-test('Falscher Token: kein Reconnect-Loop', () => {
+test('wrong token: no reconnect loop', () => {
     const clock = fakeClock();
     const net = fakeSockets();
     const conn = new HAConnection('http://ha', {openSocket: net.openSocket, schedule: clock.schedule, token: 'x'});
@@ -161,7 +162,7 @@ test('Falscher Token: kein Reconnect-Loop', () => {
     assert.deepEqual(clock.pending(), []);
 });
 
-test('Ungültige URL: Fehler statt Socket', () => {
+test('invalid URL: error instead of socket', () => {
     const net = fakeSockets();
     const conn = new HAConnection('ftp://x', {openSocket: net.openSocket, schedule: fakeClock().schedule});
     const errors = [];
@@ -171,7 +172,7 @@ test('Ungültige URL: Fehler statt Socket', () => {
     assert.match(errors[0], /Ungültige URL/);
 });
 
-test('stop(): Socket zu, keine späten Ereignisse alter Sockets', () => {
+test('stop(): socket closed, no late events from old sockets', () => {
     const {conn, clock, sock, events} = connected();
     conn.stop();
     assert.ok(sock.closed);
@@ -183,7 +184,7 @@ test('stop(): Socket zu, keine späten Ereignisse alter Sockets', () => {
     assert.deepEqual(clock.pending().filter(ms => ms < 30_000), []);
 });
 
-test('connectOnce: ready → auflösen, Fehler → ablehnen ohne Wiederholungshinweis', async () => {
+test('connectOnce: ready → resolve, error → reject without retry hint', async () => {
     const clock = fakeClock();
     const net = fakeSockets();
     const ok = new HAConnection('http://ha', {openSocket: net.openSocket, schedule: clock.schedule, token: 't'});
@@ -203,9 +204,9 @@ test('connectOnce: ready → auflösen, Fehler → ablehnen ohne Wiederholungshi
     await assert.rejects(r, /Zeitüberschreitung/);
 });
 
-// ------------------------------------------------------------ Fehlertexte
+// ------------------------------------------------------------ Error texts
 
-test('Token: gesperrter Schlüsselbund wartet statt aufzugeben', () => {
+test('token: locked keyring waits instead of giving up', () => {
     assert.deepEqual(keyring.tokenDecision({token: 'x'}), {connect: true});
     const locked = keyring.tokenDecision({token: null, locked: true});
     assert.match(locked.status, /^Schlüsselbund gesperrt/);
@@ -227,7 +228,7 @@ test('describeError', () => {
 
 // ------------------------------------------------------------ Music Assistant
 
-test('Music Assistant: Player, Eintrag, Suche', async () => {
+test('Music Assistant: players, entry, search', async () => {
     const registry = [
         {entity_id: 'media_player.kueche', platform: 'music_assistant'},
         {entity_id: 'media_player.alt', platform: 'music_assistant', disabled_by: 'user'},
@@ -253,16 +254,16 @@ test('Music Assistant: Player, Eintrag, Suche', async () => {
     await assert.rejects(m.search('x'), /nicht eingerichtet/);
 });
 
-test('Music Assistant: Gruppieren', async () => {
+test('Music Assistant: grouping', async () => {
     const G = ma.FEATURE_GROUPING;
     const p = (members = [], features = G) => ({state: 'idle', attributes: {supported_features: features, group_members: members}});
     const ids = new Set(['media_player.wohn', 'media_player.kueche', 'media_player.bad', 'media_player.cast', 'media_player.alt']);
     const states = new Map([
-        ['media_player.wohn', p(['media_player.wohn', 'media_player.kueche'])],  // Leiter
-        ['media_player.kueche', p([])],                                         // meldet Gruppe nicht selbst
+        ['media_player.wohn', p(['media_player.wohn', 'media_player.kueche'])],  // leader
+        ['media_player.kueche', p([])],                                         // does not report the group itself
         ['media_player.bad', p()],
         ['media_player.cast', p()],
-        ['media_player.alt', p([], 0)],                                         // kann nicht gruppieren
+        ['media_player.alt', p([], 0)],                                         // cannot group
     ]);
     const families = ma.playerFamilies(ids,
         [...ids].map(id => ({entity_id: id, device_id: id === 'media_player.cast' ? 'd2' : (id === 'media_player.bad' ? null : 'd1')})),
@@ -274,12 +275,12 @@ test('Music Assistant: Gruppieren', async () => {
     assert.deepEqual(ma.groupOf('media_player.bad', states), ['media_player.bad']);
     assert.ok(ma.isGroupedWith('media_player.kueche', 'media_player.wohn', states));
 
-    // andere Familie (cast) und nicht gruppierbar (alt) fallen raus, unbekannte Familie (bad) bleibt
+    // other family (cast) and not groupable (alt) are dropped, unknown family (bad) stays
     assert.deepEqual(ma.groupCandidates('media_player.wohn', ids, states, families),
         ['media_player.kueche', 'media_player.bad']);
     assert.deepEqual(ma.groupCandidates('media_player.alt', ids, states, families), []);
 
-    // Küche ist Mitglied: Bad kommt zum Leiter Wohnzimmer; Wohnzimmer lösen = Küche verlässt die Gruppe
+    // kitchen is a member: bathroom joins the leader living room; ungrouping living room = kitchen leaves
     assert.deepEqual(ma.groupAction('media_player.kueche', 'media_player.bad', true, states),
         {service: 'join', entity: 'media_player.wohn', members: ['media_player.bad']});
     assert.deepEqual(ma.groupAction('media_player.kueche', 'media_player.wohn', false, states),
@@ -287,7 +288,7 @@ test('Music Assistant: Gruppieren', async () => {
     assert.deepEqual(ma.groupAction('media_player.wohn', 'media_player.kueche', false, states),
         {service: 'unjoin', entity: 'media_player.kueche'});
 
-    // Bad allein, Küche in einer Gruppe: Bad kommt in deren Gruppe, statt den Leiter abzuwerben
+    // bathroom alone, kitchen grouped: bathroom joins that group instead of poaching the leader
     assert.deepEqual(ma.groupAction('media_player.bad', 'media_player.kueche', true, states),
         {service: 'join', entity: 'media_player.wohn', members: ['media_player.bad']});
 
@@ -298,9 +299,9 @@ test('Music Assistant: Gruppieren', async () => {
         {target: {entity_id: 'media_player.bad'}, data: {group_members: ['media_player.cast']}}]);
 });
 
-// ------------------------------------------------------------ Entitäten
+// ------------------------------------------------------------ Entities
 
-test('Entitäten: Art, Beschriftung, Favoriten', () => {
+test('entities: kind, label, favorites', () => {
     assert.equal(entities.deviceKind('light.a'), 'switch');
     assert.equal(entities.deviceKind('scene.abend'), 'scene');
     assert.equal(entities.deviceKind('sensor.t'), 'sensor');
@@ -326,7 +327,7 @@ test('Entitäten: Art, Beschriftung, Favoriten', () => {
     const states = new Map([['p.a', {state: 'idle'}], ['p.b', {state: 'playing'}]]);
     assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), states), 'p.b');
     assert.equal(entities.targetPlayer(new Set(), states), null);
-    // Gewählter Player hat Vorrang, außer er ist weg oder nicht erreichbar
+    // the chosen player wins, unless it is gone or unreachable
     assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), states, 'p.a'), 'p.a');
     assert.equal(entities.targetPlayer(new Set(['p.a', 'p.b']), states, 'p.weg'), 'p.b');
     const down = new Map([...states, ['p.a', {state: 'unavailable'}]]);
@@ -349,7 +350,7 @@ test('Entitäten: Art, Beschriftung, Favoriten', () => {
     assert.deepEqual(picks.map(p => p.id), ['light.a', 'light.z']);
     assert.equal(picks[1].subtitle, 'Büro · light.z');
 
-    // Schalter senden immer an/aus, nie „toggle“ – sonst flackert es bei Rückmeldungen
+    // switches always send on/off, never “toggle” – otherwise feedback makes lights flicker
     assert.equal(entities.switchService(true), 'turn_on');
     assert.equal(entities.switchService(false), 'turn_off');
 
@@ -358,7 +359,7 @@ test('Entitäten: Art, Beschriftung, Favoriten', () => {
     assert.deepEqual(entities.without(['a', 'b'], 'a'), ['b']);
 });
 
-// ------------------------------------------------------------ Räume
+// ------------------------------------------------------------ Rooms
 
 const AREAS = [
     {area_id: 'wohn', name: 'Wohnzimmer'},
@@ -367,14 +368,14 @@ const AREAS = [
 ];
 const DEVICES = [{id: 'dev1', area_id: 'wohn'}, {id: 'dev2', area_id: 'bad'}];
 const REGISTRY = [
-    {entity_id: 'light.decke', device_id: 'dev1'},                          // über Gerät → Wohnzimmer
-    {entity_id: 'light.stehlampe', device_id: 'dev2', area_id: 'wohn'},     // Entität schlägt Gerät
-    {entity_id: 'light.spiegel', device_id: 'dev2'},                        // Bad
+    {entity_id: 'light.decke', device_id: 'dev1'},                          // via device → living room
+    {entity_id: 'light.stehlampe', device_id: 'dev2', area_id: 'wohn'},     // entity beats device
+    {entity_id: 'light.spiegel', device_id: 'dev2'},                        // bathroom
     {entity_id: 'light.versteckt', area_id: 'bad', hidden_by: 'user'},
     {entity_id: 'light.diagnose', area_id: 'bad', entity_category: 'diagnostic'},
-    {entity_id: 'light.geist', area_id: 'bad'},                             // kein State
+    {entity_id: 'light.geist', area_id: 'bad'},                             // no state
     {entity_id: 'media_player.wohn', area_id: 'wohn', platform: 'music_assistant'},
-    {entity_id: 'media_player.flur', platform: 'music_assistant'},          // ohne Raum
+    {entity_id: 'media_player.flur', platform: 'music_assistant'},          // no room
     {entity_id: 'switch.x', area_id: 'keller'},
     {entity_id: 'scene.lesen', area_id: 'wohn'},
     {entity_id: 'scene.abend', device_id: 'dev1'},
@@ -394,7 +395,7 @@ const STATES = new Map([
 ]);
 const PLAYERS = new Set(['media_player.wohn', 'media_player.flur']);
 
-test('Räume: Zuordnung Entität/Gerät, Filter, Sortierung', () => {
+test('rooms: entity/device assignment, filter, sorting', () => {
     const rooms = areas.listRooms({areas: AREAS, entityRegistry: REGISTRY, deviceRegistry: DEVICES,
         playerIds: PLAYERS, states: STATES});
     assert.deepEqual(rooms.map(r => r.name), ['Bad', 'Keller', 'Wohnzimmer']);
@@ -415,7 +416,7 @@ test('Räume: Zuordnung Entität/Gerät, Filter, Sortierung', () => {
     assert.equal(areas.roomContents(bad), '1 Licht');
 });
 
-test('Räume: Lichtzusammenfassung und Ein-Klick-Schalten', () => {
+test('rooms: light summary and one-click switching', () => {
     const room = {lights: ['light.decke', 'light.stehlampe', 'light.spiegel']};
     assert.deepEqual(areas.roomLightSummary(room, STATES), {on: 1, total: 2, text: '1 von 2 Lichtern an'});
     assert.equal(areas.roomToggleService(room, STATES), 'turn_off');
@@ -429,7 +430,7 @@ test('Räume: Lichtzusammenfassung und Ein-Klick-Schalten', () => {
     assert.equal(areas.roomLightSummary({lights: []}, STATES).text, '');
 });
 
-test('Räume: Schnelleinstellungs-Schalter und Auswahl', () => {
+test('rooms: Quick Settings toggle and choices', () => {
     const wohn = {lights: ['light.decke', 'light.stehlampe']};
     assert.deepEqual(areas.quickToggleState(wohn, STATES), {checked: true, reactive: true, subtitle: '1 von 2 Lichtern an'});
     assert.deepEqual(areas.quickToggleState({lights: ['light.spiegel']}, STATES),
@@ -443,9 +444,9 @@ test('Räume: Schnelleinstellungs-Schalter und Auswahl', () => {
         [['bad', '1 Licht'], ['wohn', '2 Lichter, 1 Player']]);
 });
 
-// ------------------------------------------------------------ Gesamtstand
+// ------------------------------------------------------------ Snapshot
 
-test('loadSnapshot: fehlende Admin-Rechte bremsen nur die Registries', async () => {
+test('loadSnapshot: missing admin rights only affect the registries', async () => {
     const denied = () => Promise.reject(new Error('Unauthorized'));
     const ha = {
         getStates: async () => [{entity_id: 'light.a'}],
@@ -465,8 +466,8 @@ test('loadSnapshot: fehlende Admin-Rechte bremsen nur die Registries', async () 
     await assert.rejects(loadSnapshot({...ha, getStates: denied}), /Unauthorized/);
 });
 
-test('Emitter: fehlerhafter Handler blockiert die anderen nicht', async () => {
-    const {Emitter} = await import('../extension/lib/core/emitter.js');
+test('Emitter: a failing handler does not block the others', async () => {
+    const {Emitter} = await import('../extension/core/emitter.js');
     const e = new Emitter();
     const seen = [];
     const origError = console.error;
@@ -486,7 +487,7 @@ await flush();
 
 // ------------------------------------------------------------ Cover
 
-test('Cover: Quelle, Token nur an den eigenen Server', () => {
+test('cover: source, token only to the own server', () => {
     const base = 'http://ha.local:8123';
     const at = pic => ({attributes: {entity_picture: pic}});
     assert.deepEqual(coverSource(at('/api/media_player_proxy/media_player.x?token=a'), base),
@@ -499,7 +500,7 @@ test('Cover: Quelle, Token nur an den eigenen Server', () => {
     assert.equal(coverSource(at('relativ.jpg'), base), null);
 });
 
-test('Cover: Zwischenspeicher lädt einmal, verdrängt alte, merkt Fehler', async () => {
+test('cover: cache loads once, evicts old entries, remembers errors', async () => {
     const loads = [];
     const evicted = [];
     const loaded = [];
@@ -516,13 +517,13 @@ test('Cover: Zwischenspeicher lädt einmal, verdrängt alte, merkt Fehler', asyn
     });
     const tick = () => new Promise(r => setTimeout(r, 0));
     assert.equal(cache.get({url: 'a'}), null);
-    assert.equal(cache.get({url: 'a'}), null);   // läuft schon
+    assert.equal(cache.get({url: 'a'}), null);   // already loading
     await tick();
     assert.equal(cache.get({url: 'a'}), 'bild:a');
     assert.deepEqual(loaded, ['a']);
     cache.get({url: 'b'});
     await tick();
-    cache.get({url: 'a'});                        // a zuletzt benutzt → b fliegt zuerst
+    cache.get({url: 'a'});                        // a used last → b goes first
     cache.get({url: 'c'});
     await tick();
     assert.deepEqual(evicted, ['bild:b']);
@@ -550,7 +551,7 @@ const playing = (extra = {}) => ({
 });
 const T0 = Date.parse('2026-12-02T12:00:00Z');
 
-test('MPRIS: Busname, Export-Regel, Eigenschaften', () => {
+test('MPRIS: bus name, export rule, properties', () => {
     assert.equal(mpris.busName('media_player.wohn_zimmer'), 'org.mpris.MediaPlayer2.homebar.wohn_zimmer');
     assert.equal(mpris.busName('media_player.2og-bad'), 'org.mpris.MediaPlayer2.homebar._2og_bad');
     assert.ok(mpris.shouldExport(playing()));
@@ -571,13 +572,13 @@ test('MPRIS: Busname, Export-Regel, Eigenschaften', () => {
     assert.equal(mpris.trackId(playing()), mpris.trackId(playing({volume_level: 1})));
     assert.notEqual(mpris.trackId(playing()), mpris.trackId(playing({media_title: 'Anderer'})));
 
-    // Position läuft beim Abspielen weiter, nicht über das Ende hinaus
+    // position advances while playing, not past the end
     assert.equal(mpris.position(playing(), T0 + 5000), 15e6);
     assert.equal(mpris.position({...playing(), state: 'paused'}, T0 + 5000), 10e6);
     assert.equal(mpris.position(playing(), T0 + 999e3), 200e6);
 });
 
-test('MPRIS: Befehle → Home-Assistant-Dienste', () => {
+test('MPRIS: commands → Home Assistant services', () => {
     const s = playing();
     assert.deepEqual(mpris.commandToService('PlayPause', [], s, T0), {domain: 'media_player', service: 'media_play_pause', data: {}});
     assert.deepEqual(mpris.commandToService('Seek', [5e6], s, T0).data, {seek_position: 15});
@@ -589,7 +590,7 @@ test('MPRIS: Befehle → Home-Assistant-Dienste', () => {
     assert.equal(mpris.commandToService('OpenUri', ['x'], s, T0), null);
 });
 
-test('MPRIS: Abgleich meldet an, ändert nur Geändertes, meldet ab', () => {
+test('MPRIS: sync exports, updates only changes, unexports', () => {
     const calls = [];
     const sync = new mpris.MprisSync({
         server: {
@@ -607,7 +608,7 @@ test('MPRIS: Abgleich meldet an, ändert nur Geändertes, meldet ab', () => {
     assert.deepEqual(calls[0], ['add', 'media_player.wohn', 'org.mpris.MediaPlayer2.homebar.wohn',
         {DeviceName: 'Wohnzimmer', Remote: true}]);
     sync.update('media_player.wohn', playing());
-    assert.equal(calls.length, 1); // nichts geändert
+    assert.equal(calls.length, 1); // nothing changed
     sync.update('media_player.wohn', playing({volume_level: 0.8}));
     assert.deepEqual(calls[1], ['update', 'media_player.wohn', {player: {Volume: 0.8}}]);
     sync.update('media_player.wohn', {state: 'off'});
@@ -618,9 +619,9 @@ test('MPRIS: Abgleich meldet an, ändert nur Geändertes, meldet ab', () => {
     assert.deepEqual(sync.exportedIds, []);
 });
 
-// ------------------------------------------------------------ Sprache
+// ------------------------------------------------------------ Language
 
-test('Sprache: ohne Übersetzer Englisch, Mehrzahl und Platzhalter übersetzt', () => {
+test('language: English without translator, plurals and placeholders translated', () => {
     const room = {lights: ['light.a', 'light.b'], players: ['p']};
     try {
         setTranslator();
@@ -635,9 +636,9 @@ test('Sprache: ohne Übersetzer Englisch, Mehrzahl und Platzhalter übersetzt', 
     assert.equal(entities.targetLabel('p.a', new Map([['p.a', 'Bad']]), ''), 'Abspielen auf: automatisch (Bad)');
 });
 
-// ------------------------------------------------------------ Befunde aus dem Code-Review
+// ------------------------------------------------------------ Code review findings
 
-test('Cover: angeheftete Bilder werden nicht verdrängt, Fehler nach Wartezeit erneut versucht', async () => {
+test('cover: pinned images are not evicted, errors retried after the delay', async () => {
     let now = 0;
     const evicted = [];
     let fail = true;
@@ -656,10 +657,10 @@ test('Cover: angeheftete Bilder werden nicht verdrängt, Fehler nach Wartezeit e
     const tick = () => new Promise(r => setTimeout(r, 0));
     cache.get({url: 'pausiert'});
     await tick();
-    cache.pin(['pausiert']);           // pausierter Player zeigt dieses Cover noch
+    cache.pin(['pausiert']);           // a paused player still shows this cover
     cache.get({url: 'b'});
     await tick();
-    cache.pin(['pausiert', 'c']);      // jetzt spielt ein anderer Player mit Cover c
+    cache.pin(['pausiert', 'c']);      // now another player plays with cover c
     cache.get({url: 'c'});
     await tick();
     assert.ok(!evicted.includes('pausiert'));
@@ -669,15 +670,15 @@ test('Cover: angeheftete Bilder werden nicht verdrängt, Fehler nach Wartezeit e
     cache.get({url: 'wackelt'});
     await tick();
     fail = false;
-    cache.get({url: 'wackelt'});      // noch in der Wartezeit
+    cache.get({url: 'wackelt'});      // still within the delay
     await tick();
     assert.equal(loads.filter(u => u === 'wackelt').length, 1);
     now += RETRY_MS + 1;
     cache.get({url: 'wackelt'});
     await tick();
-    assert.equal(loads.filter(u => u === 'wackelt').length, 2);   // nach der Wartezeit erneut geladen
+    assert.equal(loads.filter(u => u === 'wackelt').length, 2);   // loaded again after the delay
 
-    // forgetFailures: sofort erneut versuchen (z. B. nach Neuverbindung)
+    // forgetFailures: retry at once (e.g. after reconnecting)
     fail = true;
     cache.get({url: 'neu'});
     loads.length = 0;
@@ -688,7 +689,7 @@ test('Cover: angeheftete Bilder werden nicht verdrängt, Fehler nach Wartezeit e
     assert.equal(loads.filter(u => u === 'neu').length, 1);
 });
 
-test('MPRIS: Namen unterscheidbar, Seeked bei Sprüngen', () => {
+test('MPRIS: distinguishable names, Seeked on jumps', () => {
     assert.deepEqual(mpris.playerNames({playerName: 'Sonos', roomName: 'Wohnzimmer', playersInRoom: 1}),
         {identity: 'Sonos (Home Bar)', deviceName: 'Wohnzimmer'});
     assert.deepEqual(mpris.playerNames({playerName: 'Sonos', roomName: 'Wohnzimmer', playersInRoom: 2}),
@@ -704,20 +705,20 @@ test('MPRIS: Namen unterscheidbar, Seeked bei Sprüngen', () => {
     });
     sync.update('p', playing());
     now = T0 + 5000;
-    sync.update('p', playing({volume_level: 0.9}));       // läuft normal weiter: kein Sprung
+    sync.update('p', playing({volume_level: 0.9}));       // plays on normally: no jump
     assert.deepEqual(seeks, []);
     sync.update('p', playing({media_position: 120, media_position_updated_at: new Date(now).toISOString()}));
-    assert.deepEqual(seeks, [120e6]);                     // gespult
+    assert.deepEqual(seeks, [120e6]);                     // seeked
     sync.update('p', playing({media_title: 'Neu', media_position: 0, media_position_updated_at: new Date(now).toISOString()}));
-    assert.deepEqual(seeks, [120e6, 0]);                  // neuer Titel
+    assert.deepEqual(seeks, [120e6, 0]);                  // new track
 });
 
-test('Sortierung folgt der gewählten Sprache', () => {
+test('sorting follows the chosen language', () => {
     const names = new Map([['a', 'Zimmer'], ['b', 'Äpfel'], ['c', 'Bad']]);
     const order = () => entities.targetChoices(new Set(names.keys()), names).slice(1).map(c => c.label);
-    assert.deepEqual(order(), ['Äpfel', 'Bad', 'Zimmer']);       // de: Ä wie A
+    assert.deepEqual(order(), ['Äpfel', 'Bad', 'Zimmer']);       // de: Ä sorts like A
     try {
-        setTranslator(undefined, undefined, 'sv');                  // schwedisch: Ä nach Z
+        setTranslator(undefined, undefined, 'sv');                  // Swedish: Ä after Z
         assert.deepEqual(order(), ['Bad', 'Zimmer', 'Äpfel']);
     } finally {
         useGerman();

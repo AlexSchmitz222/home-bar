@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Übersetzungen für den desktop-neutralen Kern (aus framework-port-advisor übernommen).
+// Translations for the desktop-neutral core (taken from framework-port-advisor).
 //
-// Quellsprache ist Englisch; Übersetzungen stehen in po/<sprache>.po. extension.js und
-// prefs.js setzen beim Start den Übersetzer (lib/platform/language.js) – entweder
-// GNOMEs gettext (Systemsprache) oder einen eigenen .mo-Katalog (gewählte Sprache).
-// Ohne Übersetzer kommen die englischen Texte zurück.
+// The source language is English; translations live in po/<lang>.po. extension.js and
+// prefs.js install the translator on start (gnome/language.js) – either GNOME's
+// gettext (system language) or the extension's own .mo catalog (chosen language).
+// Without a translator the English texts are returned.
 
 const identity = s => s;
 const plural = (singular, pluralForm, n) => (n === 1 ? singular : pluralForm);
@@ -43,7 +43,7 @@ export function format(str, ...args) {
     return str.replace(/%(?:(\d+)\$)?[sd]/g, (_m, pos) => String(args[pos ? Number(pos) - 1 : next++]));
 }
 
-/** Texte in der aktiven Sprache vergleichen (zum Sortieren von Namen). */
+/** Compare texts in the active language (for sorting names). */
 export function compareText(a, b) {
     return String(a).localeCompare(String(b), numberLocale);
 }
@@ -54,11 +54,11 @@ export function number(n, digits = 0, minDigits = 0) {
 }
 
 // ---------------------------------------------------------------------------
-// Eigene Sprache statt Systemsprache
+// Language override
 //
-// gettext folgt der Sprache des ganzen Shell-Prozesses, und die darf eine Extension
-// nicht umstellen. Für eine gewählte Sprache liest sie deshalb ihren eigenen
-// kompilierten Katalog (.mo) und übersetzt daraus.
+// gettext follows the language of the whole GNOME Shell process, which an extension
+// must not change. For an overridden language the extension therefore reads its own
+// compiled catalog (.mo) and translates from that.
 // ---------------------------------------------------------------------------
 
 /**

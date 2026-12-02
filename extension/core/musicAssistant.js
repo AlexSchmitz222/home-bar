@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Music Assistant über die Home-Assistant-Integration ansprechen.
-// Vorteil: ein Login (HA-Token), eine Verbindung, kein separater MA-Port nötig.
-// Desktop-neutral: braucht nur ein Objekt mit callService() (HAConnection).
+// Talk to Music Assistant through its Home Assistant integration.
+// Advantage: one login (HA token), one connection, no separate MA port needed.
+// Desktop-neutral: only needs an object with callService() (HAConnection).
 
 import {_, N_} from './i18n.js';
 
@@ -18,10 +18,10 @@ export const SEARCH_TYPES = [
 
 export const NOT_SET_UP =
     N_('Music Assistant is not set up in Home Assistant (Settings → Devices & services → add the “Music Assistant” integration)');
-/** Fürs Menü: kurz, damit das Popup nicht bildschirmbreit wird. */
+/** For the menu: short, so the popup does not grow as wide as the screen. */
 export const NOT_SET_UP_SHORT = N_('Music Assistant not set up in Home Assistant');
 
-/** MA-Player = media_player-Einträge der Plattform music_assistant (ohne deaktivierte). */
+/** MA players = media_player entries of the music_assistant platform (without disabled ones). */
 export function findPlayers(entityRegistry) {
     return entityRegistry
         .filter(e => e.platform === 'music_assistant' && e.entity_id.startsWith('media_player.') &&
@@ -29,7 +29,7 @@ export function findPlayers(entityRegistry) {
         .map(e => e.entity_id);
 }
 
-/** Config-Entry-ID für die Suche: bevorzugt ein geladener Eintrag. */
+/** Config entry ID for the search: a loaded entry is preferred. */
 export function findEntryId(configEntries) {
     const entries = (configEntries ?? []).filter(e => e.domain === undefined || e.domain === 'music_assistant');
     return entries.find(e => e.state === 'loaded')?.entry_id ?? entries[0]?.entry_id ?? null;
@@ -54,7 +54,7 @@ export function parseSearchResponse(res) {
     return out;
 }
 
-// --- Gruppieren (mehrere Player spielen synchron) ----------------------
+// --- Grouping (several players play in sync) ---------------------------
 
 /** MediaPlayerEntityFeature.GROUPING in Home Assistant */
 export const FEATURE_GROUPING = 524288;
@@ -62,14 +62,14 @@ export const FEATURE_GROUPING = 524288;
 export const canGroup = state => ((state?.attributes?.supported_features ?? 0) & FEATURE_GROUPING) !== 0;
 
 /**
- * Gruppe, in der ein Player steckt (Leiter zuerst), aus group_members.
- * Ohne Gruppe: nur der Player selbst.
+ * Group a player belongs to (leader first), from group_members.
+ * Without a group: only the player itself.
  */
 export function groupOf(id, states) {
     const own = states.get(id)?.attributes?.group_members ?? [];
     if (own.length > 1)
         return own;
-    // Manche Player melden die Gruppe nur am Leiter
+    // Some players report the group only on the leader
     for (const [otherId, s] of states) {
         const members = s?.attributes?.group_members ?? [];
         if (otherId !== id && members.length > 1 && members.includes(id))
@@ -81,8 +81,8 @@ export function groupOf(id, states) {
 export const isGroupedWith = (a, b, states) => groupOf(a, states).includes(b);
 
 /**
- * Familie eines Players (Hersteller des Geräts, z. B. „Sonos“): nur innerhalb einer
- * Familie laufen Player synchron. → Map entity_id → Familie (fehlt, wenn unbekannt)
+ * Family of a player (manufacturer of the device, e.g. “Sonos”): players only play in
+ * sync within one family. → Map entity_id → family (missing if unknown)
  */
 export function playerFamilies(playerIds, entityRegistry, deviceRegistry) {
     const maker = new Map(deviceRegistry.map(d => [d.id, d.manufacturer]));
@@ -96,9 +96,9 @@ export function playerFamilies(playerIds, entityRegistry, deviceRegistry) {
 }
 
 /**
- * Player, mit denen id gruppiert werden kann: andere MA-Player, die Gruppieren
- * können, aus derselben Familie (unbekannte Familie schließt nichts aus).
- * Bereits gruppierte bleiben drin, damit man sie wieder lösen kann.
+ * Players id can be grouped with: other MA players that support grouping, from the
+ * same family (an unknown family excludes nothing).
+ * Players already grouped stay in the list, so they can be ungrouped again.
  */
 export function groupCandidates(id, playerIds, states, families) {
     if (!canGroup(states.get(id)))
@@ -113,10 +113,10 @@ export function groupCandidates(id, playerIds, states, families) {
 }
 
 /**
- * Was ein Schalter „id zusammen mit other“ auslöst:
- * an  → join beim Leiter der bestehenden Gruppe (erst die von id, dann die von other),
- *       sonst führt id
- * aus → unjoin desjenigen, der nicht Leiter ist (sonst other)
+ * What a switch “id together with other” triggers:
+ * on  → join at the leader of the existing group (first id's, then other's),
+ *       otherwise id leads
+ * off → unjoin the one that is not the leader (otherwise other)
  * → {service: 'join', entity, members} | {service: 'unjoin', entity}
  */
 export function groupAction(id, other, on, states) {
@@ -138,7 +138,7 @@ export class MusicAssistant {
         this.families = new Map();
     }
 
-    /** Aus bereits geladenen Daten (siehe loadSnapshot in home.js) übernehmen. */
+    /** Take over already loaded data (see loadSnapshot in home.js). */
     init({entityRegistry, deviceRegistry = [], maEntries}) {
         this.playerIds = new Set(findPlayers(entityRegistry));
         this.families = playerFamilies(this.playerIds, entityRegistry, deviceRegistry);
@@ -153,7 +153,7 @@ export class MusicAssistant {
         return this.playerIds.has(entityId);
     }
 
-    // --- Steuerung (Standard-media_player-Dienste) ---------------------
+    // --- Control (standard media_player services) ---------------------
 
     _player(service, entityId, data = {}) {
         return this._ha.callService('media_player', service, {target: {entity_id: entityId}, data});
@@ -175,7 +175,7 @@ export class MusicAssistant {
         return this._player('volume_set', id, {volume_level: Math.round(level * 100) / 100});
     }
 
-    // Räume gruppieren: leader spielt, members laufen synchron mit (gleiche Player-Familie).
+    // Group rooms: leader plays, members play along in sync (same player family).
     join(leader, members) {
         return this._player('join', leader, {group_members: members});
     }
@@ -188,7 +188,7 @@ export class MusicAssistant {
         return groupCandidates(id, this.playerIds, states, this.families);
     }
 
-    /** Schalter „id zusammen mit other“ umgelegt. */
+    /** Switch “id together with other” was flipped. */
     setGrouped(id, other, on, states) {
         const action = groupAction(id, other, on, states);
         return action.service === 'join'
@@ -196,7 +196,7 @@ export class MusicAssistant {
             : this.unjoin(action.entity);
     }
 
-    // --- Bibliothek / Suche --------------------------------------------
+    // --- Library / search ----------------------------------------------
 
     async search(query, limit = 5) {
         if (!this._entryId)

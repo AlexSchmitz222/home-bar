@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Lebenszyklus der GNOME-Shell-Extension: Token holen, verbinden, Menü anlegen.
-// Logik steckt in lib/core/ (desktop-neutral), Plattformzugriffe in lib/platform/.
+// Lifecycle of the GNOME Shell extension: get the token, connect, build the menu.
+// Logic lives in core/ (desktop-neutral), platform access and UI in gnome/.
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {listRooms} from './lib/core/areas.js';
-import {describeError} from './lib/core/errors.js';
-import {tokenDecision} from './lib/core/keyring.js';
-import {loadSnapshot} from './lib/core/home.js';
-import {MusicAssistant} from './lib/core/musicAssistant.js';
-import {createConnection, schedule} from './lib/platform/glib.js';
-import {keyringLocked, lookupToken, unlockKeyring} from './lib/platform/secret.js';
-import {HomeBarIndicator} from './ui/indicator.js';
-import {HomeBarQuickSettings} from './ui/quickToggle.js';
-import {Media} from './lib/media.js';
-import {friendlyName, uniqueNames} from './lib/core/entities.js';
-import {playerNames} from './lib/core/mpris.js';
-import {_, format} from './lib/core/i18n.js';
-import {applyLanguage, resetLanguage} from './lib/platform/language.js';
+import {listRooms} from './core/areas.js';
+import {describeError} from './core/errors.js';
+import {tokenDecision} from './core/keyring.js';
+import {loadSnapshot} from './core/home.js';
+import {MusicAssistant} from './core/musicAssistant.js';
+import {createConnection, schedule} from './gnome/glib.js';
+import {keyringLocked, lookupToken, unlockKeyring} from './gnome/secret.js';
+import {HomeBarIndicator} from './gnome/indicator.js';
+import {HomeBarQuickSettings} from './gnome/quickToggle.js';
+import {Media} from './gnome/media.js';
+import {friendlyName, uniqueNames} from './core/entities.js';
+import {playerNames} from './core/mpris.js';
+import {_, format} from './core/i18n.js';
+import {applyLanguage, resetLanguage} from './gnome/language.js';
 
 export default class HomeBarExtension extends Extension {
     enable() {
@@ -33,7 +33,7 @@ export default class HomeBarExtension extends Extension {
             this._settings.connect('changed::hidden-areas', () => this._indicator?.renderAll()),
             this._settings.connect('changed::quick-room', () => this._renderQuickRoom()),
             this._settings.connect('changed::mpris-export', () => this._restart()),
-            // Alle Texte entstehen beim Aufbau – neu aufbauen übersetzt alles
+            // All texts are created while building – rebuilding translates everything
             this._settings.connect('changed::language', () => {
                 applyLanguage(this, this._settings.get_string('language'));
                 this._restart();
@@ -54,8 +54,8 @@ export default class HomeBarExtension extends Extension {
     async _start() {
         const generation = ++this._generation;
 
-        // Indicator sofort anlegen, damit ein gesperrter Schlüsselbund (z. B. bei
-        // Auto-Login) nicht wie ein stummes „Verbinde …“ aussieht.
+        // Create the indicator right away, so a locked keyring (e.g. with auto-login)
+        // does not look like a silent “Connecting …”.
         this._ha = createConnection(this._settings.get_string('server-url'));
         this._ma = new MusicAssistant(this._ha);
         this._indicator = new HomeBarIndicator(this._settings, this._ha, this._ma);
@@ -73,23 +73,23 @@ export default class HomeBarExtension extends Extension {
         this._acquireToken(generation);
     }
 
-    /** Token holen; bei gesperrtem Schlüsselbund später erneut versuchen. */
+    /** Get the token; retry later while the keyring is locked. */
     async _acquireToken(generation, attempt = 0) {
         this._cancelRetry = null;
         let token = null;
         let locked = false;
         let error = null;
         try {
-            // Erst nachsehen, ob gesperrt – lookupToken() könnte sonst bei jedem
-            // Versuch eine Passwortabfrage öffnen.
+            // Check for a lock first – otherwise lookupToken() could open a password
+            // prompt on every attempt.
             locked = await keyringLocked().catch(() => false);
             if (!locked)
                 token = await lookupToken();
         } catch (e) {
             error = e.message;
-            console.error('Home Bar: Schlüsselbund nicht lesbar:', e);
+            console.error('Home Bar: cannot read the keyring:', e);
         }
-        // Während des Wartens deaktiviert oder neu gestartet? Dann abbrechen.
+        // Disabled or restarted while waiting? Then stop.
         if (generation !== this._generation || !this._settings)
             return;
 
@@ -103,7 +103,7 @@ export default class HomeBarExtension extends Extension {
         this._ha.setToken(token);
         this._indicator.setStatus(_('Connecting …'));
 
-        // Cover-Art und MPRIS-Export (Player in der Medienanzeige, media-deck, Medientasten)
+        // Cover art and MPRIS export (players in the media widget, media-deck, media keys)
         this._media = new Media({
             ha: this._ha,
             getStates: () => this._indicator.states,
@@ -112,7 +112,7 @@ export default class HomeBarExtension extends Extension {
             names: id => {
                 const room = this._rooms.find(r => r.players.includes(id));
                 return playerNames({
-                    // eindeutig, auch wenn zwei Player gleich heißen (wie im Menü)
+                    // unique, even if two players have the same name (as in the menu)
                     playerName: uniqueNames(this._ma.playerIds, this._indicator.states).get(id) ??
                         friendlyName(this._indicator.states.get(id), id),
                     roomName: room?.name,
@@ -136,13 +136,13 @@ export default class HomeBarExtension extends Extension {
         this._ha.start();
     }
 
-    /** Menüeintrag „Schlüsselbund entsperren …“: Abfrage zeigen, danach sofort neu versuchen. */
+    /** Menu item “Unlock keyring …”: show the prompt, then retry at once. */
     async _unlock() {
         const generation = this._generation;
         try {
             await unlockKeyring();
         } catch (e) {
-            console.error('Home Bar: Entsperren fehlgeschlagen:', e);
+            console.error('Home Bar: unlocking failed:', e);
         }
         if (generation !== this._generation || !this._cancelRetry)
             return;
@@ -167,38 +167,38 @@ export default class HomeBarExtension extends Extension {
             this._renderQuickRoom();
             this._media?.setPlayers(this._ma.playerIds);
             this._indicator.setStatus(snap.warnings.join('\n') || null);
-            if (debug === 'open') // tools/devshell.sh: Menü für Screenshots aufklappen
+            if (debug === 'open') // tools/devshell.sh: open the menu for screenshots
                 this._indicator.openForDebug();
-            if (debug === 'quick') // … bzw. die Schnelleinstellungen mit dem Raum-Menü
+            if (debug === 'quick') // … or Quick Settings with the room menu
                 this._openQuickForDebug(rooms);
         } catch (e) {
             if (generation !== this._generation)
                 return;
-            console.error('Home Bar: Laden fehlgeschlagen:', e);
+            console.error('Home Bar: loading failed:', e);
             this._indicator.setStatus(format(_('Loading failed: %s'), describeError(e)));
         }
     }
 
-    // Nur mit HOME_BAR_DEBUG (tools/devshell.sh): Zusammenfassung ohne Token/Inhalte
+    // Only with HOME_BAR_DEBUG (tools/devshell.sh): summary without token or content
     _debugSummary(snap, rooms) {
         const withStuff = rooms.filter(r => r.lights.length || r.players.length);
-        console.log(`Home Bar [debug]: HA ${this._ha.haVersion}, ${snap.states.length} States, ` +
-            `${snap.entityRegistry.length}/${snap.deviceRegistry.length} Entitäten/Geräte in der Registry, ` +
-            `${snap.areas.length} Räume (${withStuff.length} mit Licht/Player), ` +
-            `${rooms.reduce((n, r) => n + r.lights.length, 0)} Lichter in Räumen, ` +
-            `${this._ma.playerIds.size} MA-Player, MA ${this._ma.available ? 'eingerichtet' : 'fehlt'}` +
-            `${snap.warnings.length ? `, Warnungen: ${snap.warnings.join('; ')}` : ''}`);
+        console.log(`Home Bar [debug]: HA ${this._ha.haVersion}, ${snap.states.length} states, ` +
+            `${snap.entityRegistry.length}/${snap.deviceRegistry.length} entities/devices in the registry, ` +
+            `${snap.areas.length} rooms (${withStuff.length} with lights/players), ` +
+            `${rooms.reduce((n, r) => n + r.lights.length, 0)} lights in rooms, ` +
+            `${this._ma.playerIds.size} MA players, MA ${this._ma.available ? 'set up' : 'missing'}` +
+            `${snap.warnings.length ? `, warnings: ${snap.warnings.join('; ')}` : ''}`);
         const states = new Map(snap.states.map(s => [s.entity_id, s.state]));
         const tally = {};
         for (const id of rooms.flatMap(r => r.lights))
             tally[states.get(id)] = (tally[states.get(id)] ?? 0) + 1;
         const allLights = snap.states.filter(s => s.entity_id.startsWith('light.'));
-        console.log(`Home Bar [debug]: Licht-Zustände in Räumen: ${JSON.stringify(tally)}, ` +
-            `Lichter gesamt: ${allLights.length}, davon erreichbar: ` +
+        console.log(`Home Bar [debug]: light states in rooms: ${JSON.stringify(tally)}, ` +
+            `lights in total: ${allLights.length}, reachable: ` +
             `${allLights.filter(s => s.state === 'on' || s.state === 'off').length}`);
     }
 
-    /** Schalter in den Schnelleinstellungen für den gewählten Raum (ausgeblendet, wenn keiner). */
+    /** Quick Settings toggle for the chosen room (hidden if there is none). */
     _renderQuickRoom() {
         if (!this._quick)
             return;
@@ -206,7 +206,7 @@ export default class HomeBarExtension extends Extension {
         this._quick.toggle.setRoom(this._rooms.find(r => r.id === id) ?? null);
     }
 
-    /** Nur HOME_BAR_DEBUG=quick: ohne gewählten Raum den ersten mit Licht und Player zeigen (ungespeichert). */
+    /** Only HOME_BAR_DEBUG=quick: without a chosen room, show the first one with lights and players (not saved). */
     _openQuickForDebug(rooms) {
         if (!this._quick.toggle.room) {
             const room = rooms.find(r => r.lights.length && r.players.length) ??

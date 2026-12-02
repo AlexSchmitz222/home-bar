@@ -1,6 +1,8 @@
-extension/schemas/gschemas.compiled
-extension/locale/
 dist/
 *.zip
 !releases/*.zip
+extension/schemas/gschemas.compiled
+extension/locale/
 node_modules/
+__pycache__/
+*.py[cod]

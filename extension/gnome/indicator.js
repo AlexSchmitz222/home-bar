@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Panel-Menü (GNOME-Shell-Oberfläche). Entscheidungen und Beschriftungen kommen
-// aus lib/core/, hier wird nur dargestellt und auf Klicks reagiert.
+// Panel menu (GNOME Shell UI). Decisions and labels come from core/; this file
+// only displays them and reacts to clicks.
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -10,12 +10,12 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
-import * as entities from '../lib/core/entities.js';
-import * as areas from '../lib/core/areas.js';
-import {describeError} from '../lib/core/errors.js';
-import * as ma from '../lib/core/musicAssistant.js';
+import * as entities from '../core/entities.js';
+import * as areas from '../core/areas.js';
+import {describeError} from '../core/errors.js';
+import * as ma from '../core/musicAssistant.js';
 import {switchItem, syncSwitch} from './switchItem.js';
-import {_, format} from '../lib/core/i18n.js';
+import {_, format} from '../core/i18n.js';
 
 const TYPE_ICONS = {
     track: 'audio-x-generic-symbolic',
@@ -29,13 +29,13 @@ const TYPE_ICONS = {
 
 export const HomeBarIndicator = GObject.registerClass(
 class HomeBarIndicator extends PanelMenu.Button {
-    _init(settings, ha, ma) {
+    _init(settings, ha, musicAssistant) {
         super._init(0.0, 'Home Bar');
         this._settings = settings;
         this._ha = ha;
-        this._ma = ma;
+        this._ma = musicAssistant;
         this._states = new Map();
-        this._rooms = [];            // alle Räume (aus core/areas.listRooms)
+        this._rooms = [];            // all rooms (from core/areas.listRooms)
         this._roomItems = new Map(); // room.id → {room, summary, toggle}
         this._lightItems = new Map(); // light entity_id → PopupSwitchMenuItem
         this._players = new Map();
@@ -74,7 +74,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._setSearchVisible(false);
     }
 
-    // --- Status / Daten ------------------------------------------------
+    // --- Status / data ------------------------------------------------
 
     setStatus(text) {
         this._status.visible = !!text;
@@ -82,18 +82,18 @@ class HomeBarIndicator extends PanelMenu.Button {
             this._status.label.text = text;
     }
 
-    /** fn: Menüeintrag „Schlüsselbund entsperren …“ zeigen; null blendet ihn aus. */
+    /** fn: show the menu item “Unlock keyring …”; null hides it. */
     setUnlockAction(fn) {
         this._unlockAction = fn;
         this._unlockItem.visible = !!fn;
     }
 
-    /** Aktueller Stand aller Entitäten (Map entity_id → State), auch für die Schnelleinstellungen. */
+    /** Current state of all entities (Map entity_id → state), also used by Quick Settings. */
     get states() {
         return this._states;
     }
 
-    /** states: Array aus get_states, rooms: core/areas.listRooms(...) */
+    /** states: array from get_states, rooms: core/areas.listRooms(...) */
     setData(states, rooms) {
         this._states = new Map(states.map(s => [s.entity_id, s]));
         this._rooms = rooms;
@@ -117,7 +117,7 @@ class HomeBarIndicator extends PanelMenu.Button {
 
         if (this._players.has(entityId))
             this._updatePlayer(entityId);
-        // Gruppen stehen an mehreren Playern – alle Gruppen-Schalter nachziehen
+        // Groups appear on several players – sync all group switches
         if (this._ma.isPlayer(entityId))
             this._updateGroups();
         if (this._lightItems.has(entityId))
@@ -130,7 +130,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         promise.catch(e => this._notifyError(e));
     }
 
-    // --- Räume ---------------------------------------------------------
+    // --- Rooms ---------------------------------------------------------
 
     _visibleRooms() {
         return areas.visibleRooms(this._rooms, this._settings.get_strv('hidden-areas'));
@@ -155,10 +155,10 @@ class HomeBarIndicator extends PanelMenu.Button {
         const summary = new St.Label({
             style_class: 'home-bar-dim', y_align: Clutter.ActorAlign.CENTER,
         });
-        // Vor dem Aufklapp-Pfeil einfügen
+        // Insert before the expander arrow
         sub.insert_child_at_index(summary, sub.get_n_children() - 1);
 
-        // Ein Klick: alle Lichter des Raums an/aus – ohne das Untermenü zu öffnen
+        // One click: all lights of the room on/off – without opening the submenu
         const toggle = new St.Button({
             child: new St.Icon({icon_name: 'display-brightness-symbolic', style_class: 'popup-menu-icon'}),
             style_class: 'button home-bar-room-toggle',
@@ -213,13 +213,13 @@ class HomeBarIndicator extends PanelMenu.Button {
         const {on, total, text} = areas.roomLightSummary(entry.room, this._states);
         entry.summary.text = text;
         entry.toggle.checked = on > 0;
-        // Kein Licht erreichbar: Knopf sichtbar lassen (Layout), aber nicht klickbar
+        // No reachable light: keep the button visible (layout), but not clickable
         entry.toggle.reactive = total > 0;
         entry.toggle.can_focus = total > 0;
         entry.toggle.opacity = total > 0 ? 255 : 100;
     }
 
-    /** Nur für tools/devshell.sh: Menü und den ersten Raum mit Playern aufklappen. */
+    /** Only for tools/devshell.sh: open the menu and the first room with players. */
     openForDebug() {
         this.menu.open();
         const items = this._roomsSection._getMenuItems();
@@ -228,7 +228,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         items[i]?.setSubmenuShown?.(true);
     }
 
-    // --- Geräte (Favoriten) --------------------------------------------
+    // --- Devices (favorites) -------------------------------------------
 
     renderDevices() {
         this._devices.removeAll();
@@ -259,7 +259,7 @@ class HomeBarIndicator extends PanelMenu.Button {
                 break;
             }
             default:
-                // Sensoren & Co.: nur anzeigen
+                // Sensors and the like: display only
                 this._devices.addMenuItem(new PopupMenu.PopupMenuItem(
                     entities.sensorText(s, id), {reactive: false}));
             }
@@ -299,7 +299,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         section.addMenuItem(item);
     }
 
-    /** Einträge vergessen (Timeouts aufräumen), deren Menü gleich neu gebaut wird. */
+    /** Forget items (clean up timeouts) whose menu is about to be rebuilt. */
     _forgetPlayers(predicate) {
         for (const [id, entry] of this._players) {
             if (!predicate(id))
@@ -311,8 +311,8 @@ class HomeBarIndicator extends PanelMenu.Button {
     }
 
     /**
-     * flat = true: im Raum-Untermenü als eigene Zeilen (Untermenüs lassen sich
-     * nicht verschachteln); sonst als eigenes Untermenü im Abschnitt „Musik“.
+     * flat = true: as separate rows in the room submenu (submenus cannot be
+     * nested); otherwise as a submenu of its own in the “Music” section.
      */
     _addPlayer(id, menu, flat) {
         let label;
@@ -333,16 +333,16 @@ class HomeBarIndicator extends PanelMenu.Button {
             menu = sub.menu;
         }
 
-        // Eine kompakte Zeile: ⏮ ⏯ ⏭ und Lautstärke
+        // One compact row: ⏮ ⏯ ⏭ and volume
         const row = new PopupMenu.PopupBaseMenuItem({activate: false});
         let playBtn = null;
-        for (const [icon, fn, name] of [
+        for (const [iconName, fn, name] of [
             ['media-skip-backward-symbolic', () => this._ma.previous(id), _('Previous')],
             ['media-playback-start-symbolic', () => this._ma.playPause(id), _('Play/Pause')],
             ['media-skip-forward-symbolic', () => this._ma.next(id), _('Next')],
         ]) {
             const btn = new St.Button({
-                child: new St.Icon({icon_name: icon, style_class: 'popup-menu-icon'}),
+                child: new St.Icon({icon_name: iconName, style_class: 'popup-menu-icon'}),
                 style_class: 'button home-bar-mini',
                 can_focus: true,
                 accessible_name: name,
@@ -350,7 +350,7 @@ class HomeBarIndicator extends PanelMenu.Button {
             });
             btn.connect('clicked', () => this._call(fn()));
             row.add_child(btn);
-            playBtn ??= icon === 'media-playback-start-symbolic' ? btn : null;
+            playBtn ??= iconName === 'media-playback-start-symbolic' ? btn : null;
         }
         const slider = new Slider(0);
         slider.x_expand = true;
@@ -362,7 +362,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         slider.connect('notify::value', () => {
             if (entry.updating)
                 return;
-            // Entprellen, damit nicht jeder Pixel einen Dienstaufruf auslöst
+            // Debounce, so not every pixel triggers a service call
             if (entry.volTimeout)
                 this._removeTimeout(entry.volTimeout);
             entry.volTimeout = this._addTimeout(200, () => {
@@ -371,7 +371,7 @@ class HomeBarIndicator extends PanelMenu.Button {
             });
         });
 
-        // Gruppieren: Schalter für Player derselben Familie
+        // Grouping: switches for players of the same family
         const candidates = this._ma.groupCandidates(id, this._states);
         if (candidates.length) {
             const title = new PopupMenu.PopupMenuItem(_('Play together with'), {reactive: false});
@@ -392,7 +392,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._updatePlayer(id);
     }
 
-    /** Alle Player neu zeichnen (z. B. wenn ein Cover fertig geladen ist). */
+    /** Redraw all players (e.g. when a cover has finished loading). */
     refreshPlayers() {
         for (const id of this._players.keys())
             this._updatePlayer(id);
@@ -406,7 +406,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         entry.label.text = entities.playerLabel(s, id, this._playerNames?.get(id));
         entry.playBtn.child.icon_name = entities.playButtonIcon(s);
 
-        // Cover statt Lautsprecher-Symbol, sobald es geladen ist
+        // Cover instead of the speaker icon as soon as it is loaded
         const cover = this.coverFor?.(s);
         if (cover) {
             entry.icon.gicon = cover.gicon;
@@ -435,7 +435,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         }
     }
 
-    // --- Suche ---------------------------------------------------------
+    // --- Search --------------------------------------------------------
 
     _buildSearch() {
         this._searchItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
@@ -449,11 +449,11 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._searchItem.add_child(this._entry);
         this.menu.addMenuItem(this._searchItem);
 
-        // Zielplayer: Auswahl wird gemerkt (search-target), leer = automatisch
+        // Target player: the choice is remembered (search-target), empty = automatic
         this._targetItem = new PopupMenu.PopupSubMenuMenuItem('', true);
         this._targetItem.icon.icon_name = 'audio-speakers-symbolic';
-        // Vorher füllen: ein leeres Untermenü lässt sich nicht aufklappen (PopupSubMenu.open
-        // bricht bei isEmpty() ab). Beim Aufklappen nur auffrischen.
+        // Fill it beforehand: an empty submenu cannot be opened (PopupSubMenu.open
+        // returns early on isEmpty()). Only refresh it when opening.
         this._targetItem.menu.connect('open-state-changed', (_m, open) => {
             if (open)
                 this._fillTargets();
@@ -539,7 +539,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         }
     }
 
-    // --- Hilfen --------------------------------------------------------
+    // --- Helpers -------------------------------------------------------
 
     notifyError(e) {
         this._notifyError(e);

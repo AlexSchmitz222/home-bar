@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Schalter für den Lieblingsraum in den Schnelleinstellungen (GNOME-Shell-Oberfläche).
-// Klick = alle Lichter des Raums an/aus, Menü = einzelne Lichter, Lautstärke, Szenen.
-// Regeln und Texte kommen aus lib/core/areas.js.
+// Toggle for the favorite room in Quick Settings (GNOME Shell UI).
+// Click = all lights of the room on/off, menu = single lights, volume, scenes.
+// Rules and texts come from core/areas.js.
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
@@ -10,11 +10,11 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
-import * as entities from '../lib/core/entities.js';
-import * as areas from '../lib/core/areas.js';
-import {schedule} from '../lib/platform/glib.js';
+import * as entities from '../core/entities.js';
+import * as areas from '../core/areas.js';
+import {schedule} from './glib.js';
 import {switchItem, syncSwitch} from './switchItem.js';
-import {_} from '../lib/core/i18n.js';
+import {_} from '../core/i18n.js';
 
 const ICON = 'display-brightness-symbolic';
 
@@ -34,7 +34,7 @@ class RoomToggle extends QuickMenuToggle {
         this.connect('clicked', () => {
             if (!this._room)
                 return;
-            // Kein Licht erreichbar (oder keins da): statt eines leeren Aufrufs das Menü öffnen
+            // No reachable light (or none at all): open the menu instead of an empty call
             if (!areas.quickToggleState(this._room, this._getStates()).reactive) {
                 this.menu.open();
                 return;
@@ -52,7 +52,7 @@ class RoomToggle extends QuickMenuToggle {
         promise.catch(e => this._onError(e));
     }
 
-    /** Raum (aus core/areas.listRooms) anzeigen; null blendet den Schalter aus. */
+    /** Show a room (from core/areas.listRooms); null hides the toggle. */
     setRoom(room) {
         this._cancelVolumes();
         this._room = room;
@@ -67,7 +67,7 @@ class RoomToggle extends QuickMenuToggle {
         this.menu.setHeader(ICON, room.name, '');
         const states = this._getStates();
 
-        // Einzelne Lichter nur, wenn es mehr als eins gibt – sonst reicht der Schalter
+        // Single lights only if there is more than one – otherwise the toggle is enough
         if (room.lights.length > 1) {
             for (const id of room.lights) {
                 const s = states.get(id);
@@ -105,7 +105,7 @@ class RoomToggle extends QuickMenuToggle {
             this._updatePlayer(id);
     }
 
-    /** Eine Entität hat sich geändert. */
+    /** An entity changed. */
     updateState(entityId) {
         if (!this._room)
             return;
@@ -131,7 +131,7 @@ class RoomToggle extends QuickMenuToggle {
             item.setSensitive(!entities.isUnavailable(states.get(id)));
     }
 
-    // Lautstärkezeile: [Name] / Slider + Abspielen/Pause
+    // Volume row: [name] / slider + play/pause
     _addPlayer(id, withName) {
         let label = null;
         if (withName) {
@@ -159,7 +159,7 @@ class RoomToggle extends QuickMenuToggle {
         slider.connect('notify::value', () => {
             if (entry.updating)
                 return;
-            // Entprellen, damit nicht jeder Pixel einen Dienstaufruf auslöst
+            // Debounce, so not every pixel triggers a service call
             entry.cancel?.();
             entry.cancel = schedule(200, () => {
                 entry.cancel = null;
@@ -196,7 +196,7 @@ class RoomToggle extends QuickMenuToggle {
     }
 });
 
-/** Träger für die Schnelleinstellungen; Schalter ist unsichtbar, bis ein Raum gesetzt ist. */
+/** Container for Quick Settings; the toggle stays invisible until a room is set. */
 export const HomeBarQuickSettings = GObject.registerClass(
 class HomeBarQuickSettings extends SystemIndicator {
     constructor(options) {

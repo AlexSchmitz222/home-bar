@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Schalter-Menüeintrag, der nur auf echte Klicks reagiert.
-// PopupSwitchMenuItem.setToggleState() löst (z. B. in GNOME 50) selbst „toggled“ aus.
-// Würde das Nachziehen eines Zustands aus Home Assistant einen Dienstaufruf
-// auslösen, schaltet jede Rückmeldung die Lampe erneut – sie flackert endlos.
+// Switch menu item that only reacts to real clicks.
+// PopupSwitchMenuItem.setToggleState() emits “toggled” itself (e.g. in GNOME 50).
+// If syncing a state from Home Assistant triggered a service call, every update
+// would switch the lamp again – it would flicker forever.
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const syncing = new WeakSet();
 
 /**
- * onUserToggle(on) → Promise läuft nur bei Bedienung, nicht bei syncSwitch().
- * Scheitert der Aufruf, springt der Schalter auf actual() zurück (was wirklich gilt)
- * und onError(e) meldet den Fehler – sonst zeigte er einen Zustand, den es nicht gibt.
+ * onUserToggle(on) → Promise runs only on user interaction, not on syncSwitch().
+ * If the call fails, the switch jumps back to actual() (the real state) and
+ * onError(e) reports the error – otherwise it would show a state that does not exist.
  */
 export function switchItem(label, on, onUserToggle, {actual, onError}) {
     const item = new PopupMenu.PopupSwitchMenuItem(label, on);
@@ -26,7 +26,7 @@ export function switchItem(label, on, onUserToggle, {actual, onError}) {
     return item;
 }
 
-/** Zustand aus Home Assistant anzeigen, ohne einen Dienstaufruf auszulösen. */
+/** Show a state from Home Assistant without triggering a service call. */
 export function syncSwitch(item, on) {
     syncing.add(item);
     try {

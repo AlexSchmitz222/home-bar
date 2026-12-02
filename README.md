@@ -1,125 +1,149 @@
 # Home Bar 🏠
 
-Home Assistant und Music Assistant direkt im GNOME-Panel: Licht schalten, Szenen
-auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
+Home Assistant and Music Assistant in the GNOME top bar: switch lights, trigger scenes,
+read sensors and control every speaker in the house – without a browser tab.
 
-- **Räume:** Lichter und Lautsprecher nach Home-Assistant-Bereichen. Ein Klick schaltet
-  das Licht eines ganzen Raums, Räume lassen sich in den Einstellungen ausblenden.
-- **Schnelleinstellungen:** Für deinen Lieblingsraum ein Schalter im Systemmenü oben
-  rechts. Ein Klick schaltet das Licht, der Pfeil öffnet einzelne Lichter, Lautstärke
-  und Szenen des Raums.
-- **Geräte:** Favoriten aus einer durchsuchbaren Liste wählen, nichts abtippen.
-  Lichter und Schalter umschalten, Szenen auslösen, Sensoren anzeigen.
-- **Musik:** Alle Music-Assistant-Player mit Titel, Play/Pause, Vor/Zurück, Lautstärke
-  in einer kompakten Zeile.
-- **Gruppieren:** Pro Player Schalter für andere Player derselben Familie (z. B. Sonos),
-  um mehrere Räume synchron zu beschallen.
-- **Cover:** Das Albumcover ersetzt im Menü das Lautsprecher-Symbol.
-- **Medienanzeige:** Spielende Player erscheinen als MPRIS-Player in GNOMEs Medienanzeige,
-  auf dem Sperrbildschirm und in [media-deck](https://github.com/alexschmitz222/media-deck);
-  die Medientasten steuern sie mit (abschaltbar in den Einstellungen).
-- **Suche:** Titel, Alben, Künstler, Playlists, Radio, Hörbücher und Podcasts.
-  Ein Klick spielt auf dem Lautsprecher unter „Abspielen auf“ – fest gewählt (wird
-  gemerkt) oder automatisch auf dem gerade laufenden.
-- **Live:** Änderungen kommen sofort per WebSocket an, inklusive Auto-Reconnect.
-- **Sicher:** Der Token liegt im GNOME-Schlüsselbund, nicht im Klartext.
-- **Sprachen:** Deutsch und Englisch, wählbar in den Einstellungen (Standard: Systemsprache).
+## Features
+
+- **Rooms:** lights and speakers grouped by Home Assistant areas. One click switches the
+  lights of a whole room; rooms can be hidden in the preferences.
+- **Quick Settings:** a toggle for your favorite room in the system menu. A click switches
+  the lights, the arrow opens single lights, volume and the room's scenes.
+- **Devices:** pick favorites from a searchable list – nothing to type. Toggle lights and
+  switches, trigger scenes, show sensors.
+- **Music:** every Music Assistant player with title, play/pause, previous/next and volume
+  in one compact row.
+- **Grouping:** per player, switches for other players of the same family (e.g. Sonos) to
+  play several rooms in sync.
+- **Cover art:** the album cover replaces the speaker icon in the menu.
+- **Media widget:** playing players appear as MPRIS players in GNOME's media widget, on the
+  lock screen and in [media-deck](https://github.com/AlexSchmitz222/media-deck); the media
+  keys control them too (can be turned off in the preferences).
+- **Search:** tracks, albums, artists, playlists, radio, audiobooks and podcasts. One click
+  plays on the speaker chosen under “Play on” – a fixed one (remembered) or automatically
+  the one that is playing.
+- **Live:** changes arrive instantly over WebSocket, with automatic reconnect.
+- **Secure:** the token is stored in the GNOME keyring, not in plain text.
+- **Languages:** English and German, selectable in the preferences (default: system language).
 
 ## Installation
 
-Aus der Release-ZIP (ohne Repo-Checkout):
+Requires GNOME Shell 50, Home Assistant and (for music) the Music Assistant integration
+in Home Assistant.
+
+### From a release ZIP
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v11.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v1.5.2.shell-extension.zip
 ```
 
-Oder aus dem Repo (testet, packt und installiert):
+### From source
 
 ```bash
-./install.sh          # = ./build.sh install
-./uninstall.sh
+tools/build.sh install     # tests, packs and installs for the current user
 ```
 
-Unter Wayland einmal ab- und anmelden, dann:
+On Wayland, log out and back in once, then:
 
 ```bash
 gnome-extensions enable home-bar@alexschmitz222.github.io
 gnome-extensions prefs home-bar@alexschmitz222.github.io
 ```
 
-In den Einstellungen URL und Token eintragen. Den Token erstellst du in
-Home Assistant unter Profil → Sicherheit → *Langlebige Zugriffstoken*.
-Für Räume und Music-Assistant-Player braucht der Token Admin-Rechte (Registry-Zugriff);
-ohne sie funktionieren Favoriten und Status trotzdem.
+## Usage
 
-## Aufbau
+In the preferences, enter the URL of your Home Assistant server and a token, then click
+“Test connection”. Create the token in Home Assistant under Profile → Security →
+*Long-lived access tokens*. Rooms and Music Assistant players need a token with admin
+rights (registry access); without them, favorites and status still work.
 
-```
-extension/                GNOME-Shell-Extension (GNOME 49/50)
-  extension.js              Lebenszyklus: Token holen, verbinden, Menü anlegen
-  prefs.js                  dünner Einstieg → lib/prefsUi.js
-  lib/core/                 desktop-neutraler Kern (keine gi://-Importe, mit node getestet)
-    haConnection.js           HA-WebSocket-Protokoll: Auth, Requests, Reconnect, URL-Prüfung
-    home.js                   Gesamtstand laden (States, Registries, MA-Eintrag)
-    areas.js                  Räume: Lichter/Player/Szenen Bereichen zuordnen, Ein-Klick-Logik
-    entities.js               Beschriftungen, schaltbare Domains, Favoritenlisten
-    musicAssistant.js         Music Assistant über die HA-Integration, Gruppieren
-    errors.js, emitter.js     deutsche Fehlertexte, Ereignis-Verteiler
-    keyring.js                Token-Abfrage: warten, solange der Schlüsselbund gesperrt ist
-    cover.js                  Cover-Quelle (Token nur an den HA-Server), LRU-Zwischenspeicher
-    mpris.js                  MA-Player → MPRIS-Eigenschaften, Befehle → HA-Dienste, Abgleich
-  lib/platform/             dünne Adapter: glib.js (Soup-WebSocket, Timer), secret.js (libsecret),
-                            covers.js (Bilder laden/ablegen), mpris.js (D-Bus-Export)
-  lib/media.js              Verdrahtung Cover + MPRIS (ohne Shell-Oberfläche)
-  lib/prefsUi.js            Einstellungsfenster (ohne resource:///-Importe, testbar)
-  ui/indicator.js           Panel-Menü: Räume, Geräte, Player, Suche
-  ui/quickToggle.js         Schalter für den Lieblingsraum in den Schnelleinstellungen
-  ui/switchItem.js          Menü-Schalter, die nur auf Klicks reagieren (kein Flackern)
-  schemas/                  GSettings-Schema
-po/                         Übersetzungen (de.po) und Vorlage (.pot)
-tests/                      core.test.mjs (node, mit deutscher Übersetzung), prefs_smoke.js (gjs)
-tools/                      devshell.sh (abgeschottete Test-Shell), screenshot.js, i18n.py (Übersetzungen)
-build.sh                    pack | install | release | test
-releases/                   fertige Stände als ZIP
-```
+After that, everything is chosen from lists: favorites and hidden rooms on the “Menu”
+page, the Quick Settings room, and the player for search results directly in the menu.
 
-**Architektur:** Alles läuft über *eine* WebSocket-Verbindung zu Home Assistant – auch
-„Verbindung testen“ in den Einstellungen. Die Logik steckt in `lib/core/` ohne
-GNOME-Abhängigkeiten; nur Adapter und Oberfläche sind GNOME-spezifisch.
-Music Assistant wird über die HA-Integration gesteuert (`music_assistant.search`,
-`music_assistant.play_media`, `media_player.*`). Die MA-Player werden über die
-Entity-Registry erkannt (`platform == music_assistant`).
+## Data and privacy
 
-## Entwickeln
+- Home Bar only talks to your own Home Assistant server. There is no other network
+  traffic, no telemetry and no external service.
+- The token is stored in the GNOME keyring. It is only sent to your Home Assistant
+  server – cover images on other hosts are loaded without it.
+- Cover images are cached in `~/.cache/home-bar/covers/` and deleted when the extension
+  is disabled or the shell restarts.
+- With the MPRIS export turned on, the title, artist and cover of playing players are
+  visible to other programs on your session bus (media widget, media keys, media-deck).
+
+## Known limitations
+
+- With fingerprint login (or auto-login) the keyring stays locked. Home Bar then shows
+  “Keyring locked” and connects by itself once it is unlocked – or at once via
+  “Unlock keyring …” in the menu.
+- Music Assistant creates several players for some devices; equal names get the entity
+  name appended in the menu.
+- Sonos and Cast players only play in sync within their own family.
+- If `music_assistant.search` rejects a media type (older Music Assistant versions),
+  remove it from `SEARCH_TYPES` in `extension/core/musicAssistant.js`.
+
+## Translating
+
+Texts are written in English in the code (`_('…')`). After changing texts:
 
 ```bash
-./build.sh test                       # Kern (node) + Einstellungen (gjs)
-tools/devshell.sh                     # verschachtelte, abgeschottete Shell (braucht mutter-dev-bin)
-tail -f ~/.cache/home-bar-devshell/shell.log
-./install.sh --dev                    # Symlink aufs Repo, nur zum Entwickeln
+python3 tools/i18n.py extract && python3 tools/i18n.py update
 ```
 
-**Übersetzen:** Texte stehen auf Englisch im Code (`_('…')`). Nach Änderungen
-`python3 tools/i18n.py extract && python3 tools/i18n.py update`, dann `po/de.po` ergänzen;
-`./build.sh test` prüft, dass nichts fehlt. Eine neue Sprache ist eine weitere `po/<code>.po`
-und erscheint dann automatisch in der Sprachauswahl.
+Then complete `po/de.po`; `tools/build.sh test` fails if a translation is missing. A new
+language is another `po/<code>.po` file and then shows up in the language choice by itself.
 
-Die Test-Shell hat eigenen Session-Bus, eigene Einstellungen und einen eigenen
-Schlüsselbund unter `~/.cache/home-bar-devshell` (Token dort einmal eintragen;
-`tools/devshell.sh --reset` löscht alles wieder).
+## Development
 
-## Bekannte Grenzen
+```
+extension/              exactly what goes into the ZIP
+  extension.js            lifecycle: get the token, connect, build the menu
+  prefs.js                thin entry point → gnome/prefsUi.js
+  core/                   desktop-neutral core (no gi:// imports, tested with node)
+    haConnection.js         HA WebSocket protocol: auth, requests, reconnect, URL check
+    home.js                 load the complete state (states, registries, MA entry)
+    areas.js                rooms: assign lights/players/scenes to areas, one-click logic
+    entities.js             labels, switchable domains, favorites
+    musicAssistant.js       Music Assistant through the HA integration, grouping
+    errors.js, emitter.js   understandable error texts, event emitter
+    keyring.js              token lookup: wait while the keyring is locked
+    cover.js                cover source (token only to the HA server), LRU cache
+    mpris.js                MA players → MPRIS properties, commands → HA services
+    i18n.js                 translations and language override
+  gnome/                  GNOME adapters and UI
+    glib.js, secret.js      Soup WebSocket and timers, libsecret
+    covers.js, mpris.js     load/store images, D-Bus export
+    media.js                wiring for covers + MPRIS
+    language.js             system language or own .mo catalog
+    indicator.js            panel menu: rooms, devices, players, search
+    quickToggle.js          Quick Settings toggle for the favorite room
+    switchItem.js           menu switches that only react to clicks (no flicker)
+    prefsUi.js              preferences window (no resource:/// imports, testable)
+  schemas/                GSettings schema
+po/                     translations (de.po) and template (.pot)
+tests/                  core.test.mjs (node), gnome/prefs_smoke.js (gjs)
+tools/                  build.sh, i18n.py, devshell.sh (isolated test shell), screenshot.js
+releases/               release ZIPs
+```
 
-- Bei Anmeldung per Fingerabdruck (oder Auto-Login) bleibt der Schlüsselbund gesperrt.
-  Home Bar zeigt dann „Schlüsselbund gesperrt“ und verbindet sich von selbst, sobald er
-  entsperrt ist – oder sofort über „Schlüsselbund entsperren …“ im Menü.
+Everything runs over *one* WebSocket connection to Home Assistant – including “Test
+connection” in the preferences. Music Assistant is controlled through the HA integration
+(`music_assistant.search`, `music_assistant.play_media`, `media_player.*`); its players
+are found in the entity registry (`platform == music_assistant`).
 
-- Music Assistant legt für manche Geräte mehrere Player an; gleiche Namen bekommen im
-  Menü den Entity-Namen angehängt.
-- Sonos- und Cast-Player laufen nur innerhalb ihrer eigenen Familie synchron.
-- Lehnt `music_assistant.search` einen Medientyp ab (ältere MA-Version), ihn in
-  `lib/core/musicAssistant.js` aus `SEARCH_TYPES` entfernen.
+```bash
+npm install                           # ESLint, once
+tools/build.sh                        # compile schemas and translations in the repo
+tools/build.sh test                   # node tests, lint, translation check, gjs tests
+tools/devshell.sh                     # nested, isolated shell (needs mutter-dev-bin)
+tail -f ~/.cache/home-bar-devshell/shell.log
+tools/build.sh release                # release ZIP for version-name in metadata.json
+```
 
-## Lizenz
+The test shell has its own session bus, settings and keyring under
+`~/.cache/home-bar-devshell` (enter the token there once; `tools/devshell.sh --reset`
+deletes everything again).
 
-GPL-2.0-or-later, siehe [LICENSE](LICENSE).
+## License
+
+GPL-2.0-or-later, see [LICENSE](LICENSE).

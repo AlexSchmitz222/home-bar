@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Token-Ablage im GNOME-Schlüsselbund (libsecret) statt im Klartext in GSettings.
+// Token storage in the GNOME keyring (libsecret) instead of plain text in GSettings.
 import Secret from 'gi://Secret';
 
 const SCHEMA = new Secret.Schema(
     'org.gnome.shell.extensions.home-bar',
     Secret.SchemaFlags.NONE,
-    {account: Secret.SchemaAttributeType.STRING}
+    {account: Secret.SchemaAttributeType.STRING},
 );
 const ATTRS = {account: 'home-assistant'};
 
@@ -33,12 +33,12 @@ function defaultCollection() {
     });
 }
 
-/** Ist der Standard-Schlüsselbund (meist „Anmeldung“) gesperrt? Fragt nie nach dem Passwort. */
+/** Is the default keyring (usually “Login”) locked? Never asks for the password. */
 export async function keyringLocked() {
     return (await defaultCollection())?.get_locked() ?? false;
 }
 
-/** Standard-Schlüsselbund entsperren – zeigt die Passwortabfrage des Systems. */
+/** Unlock the default keyring – shows the system's password prompt. */
 export async function unlockKeyring() {
     const collection = await defaultCollection();
     if (!collection)

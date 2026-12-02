@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Home-Assistant-WebSocket-Protokoll: Anmeldung, Requests per ID (mit Timeout),
-// Event-Abos, Wiederverbinden. Desktop-neutral – Socket und Timer werden als
-// Adapter eingesteckt (GNOME: lib/platform/glib.js, Tests: Attrappen).
+// Home Assistant WebSocket protocol: authentication, requests by ID (with timeout),
+// event subscriptions, reconnecting. Desktop-neutral – socket and timers are plugged
+// in as adapters (GNOME: gnome/glib.js, tests: fakes).
 //
-// Ereignisse (on/off): 'ready' (haVersion), 'disconnected', 'error' (text),
-// 'auth-invalid', 'state-changed' (data)
+// Events (on/off): 'ready' (haVersion), 'disconnected', 'error' (text, text without
+// retry hint), 'auth-invalid', 'state-changed' (data)
 //
 // Adapter:
 //   openSocket(url, {onOpen, onMessage(text), onClose(), onFail(err)}) → {send(text), close()}
@@ -18,8 +18,8 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 export const RECONNECT_DELAYS_S = [5, 10, 30, 60];
 
 /**
- * Eingabe aus den Einstellungen → Basis-URL („http://host:8123“) oder null.
- * Fehlendes Schema wird als http:// ergänzt, Pfad-Reste wie /lovelace entfernt.
+ * Input from the preferences → base URL (“http://host:8123”) or null.
+ * A missing scheme becomes http://, leftover paths such as /lovelace are removed.
  */
 export function normalizeBaseUrl(input) {
     let text = (input ?? '').trim();
@@ -112,7 +112,7 @@ export class HAConnection extends Emitter {
         } catch {
             return;
         }
-        // HA darf mehrere Nachrichten als Array bündeln
+        // HA may bundle several messages in an array
         for (const msg of Array.isArray(data) ? data : [data])
             this._onMessage(msg);
     }
@@ -131,7 +131,7 @@ export class HAConnection extends Emitter {
             this.emit('ready', this.haVersion);
             break;
         case 'auth_invalid':
-            this._stopped = true; // kein Reconnect-Loop mit falschem Token
+            this._stopped = true; // no reconnect loop with a wrong token
             this.emit('auth-invalid');
             this.emit('error', _('Invalid token – please enter a new one in the preferences'));
             this.stop();
@@ -177,7 +177,7 @@ export class HAConnection extends Emitter {
             return;
         const delay = RECONNECT_DELAYS_S[Math.min(this._attempt, RECONNECT_DELAYS_S.length - 1)];
         this._attempt++;
-        // Zweites Argument: derselbe Text ohne Wiederholungshinweis (für connectOnce)
+        // Second argument: the same text without the retry hint (for connectOnce)
         const text = describeError(reason);
         this.emit('error', format(_('%s – retrying in %d s'), text, delay), text);
         this._cancelReconnect = this._schedule(delay * 1000, () => {
@@ -201,7 +201,7 @@ export class HAConnection extends Emitter {
         });
     }
 
-    // --- Komfortfunktionen ---------------------------------------------
+    // --- Convenience -----------------------------------------------------
 
     getStates() {
         return this.request({type: 'get_states'});
@@ -234,8 +234,8 @@ export class HAConnection extends Emitter {
 }
 
 /**
- * Einmal verbinden und auf 'ready' warten (für „Verbindung testen“ in den
- * Einstellungen). Löst mit der Verbindung auf oder wirft beim ersten Fehler.
+ * Connect once and wait for 'ready' (for “Test connection” in the preferences).
+ * Resolves with the connection or rejects on the first error.
  */
 export function connectOnce(conn, schedule, timeoutMs = 10_000) {
     return new Promise((resolve, reject) => {
@@ -256,7 +256,7 @@ export function connectOnce(conn, schedule, timeoutMs = 10_000) {
             }
         };
         ids.push(conn.on('ready', () => finish(true)));
-        // Ohne „– neuer Versuch in …“: hier wird nicht wiederholt
+        // Without “– retrying in …”: nothing is retried here
         ids.push(conn.on('error', (text, plain) => finish(false, plain ?? text)));
         cancelTimeout = schedule(timeoutMs, () => {
             cancelTimeout = null;

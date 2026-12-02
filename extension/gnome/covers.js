@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Plattform-Adapter für Cover-Art: Bild per HTTP laden (Token nur, wenn
-// core/cover.js es erlaubt), als Datei im Cache ablegen. Die Datei dient als
-// Symbol im Menü und als mpris:artUrl – so müssen andere Programme den Token
-// nicht kennen. Keine Shell-Importe.
+// Platform adapter for cover art: load the image over HTTP (with the token only
+// when core/cover.js allows it) and store it as a file in the cache. The file is
+// used as the menu icon and as mpris:artUrl – so other programs never need the
+// token. No shell imports.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** getToken() liefert den aktuellen HA-Token. → {load, evict, close} für core/cover.js */
+/** getToken() returns the current HA token. → {load, evict, close} for core/cover.js */
 export function createCoverLoader(getToken) {
     const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'home-bar', 'covers']);
     const session = new Soup.Session({timeout: 20});
@@ -37,8 +37,8 @@ export function createCoverLoader(getToken) {
             });
     });
 
-    // Reste einer früheren Sitzung (z. B. nach einem Absturz der Shell) wegräumen;
-    // Laden wartet darauf, damit kein frisches Cover mitgelöscht wird.
+    // Clean up leftovers of an earlier session (e.g. after a shell crash); loading
+    // waits for it, so no fresh cover gets deleted along with them.
     const cleaned = (async () => {
         const call = (obj, method, ...args) => new Promise((resolve, reject) => {
             obj[`${method}_async`](...args, GLib.PRIORITY_LOW, cancellable, (o, res) => {
@@ -52,11 +52,16 @@ export function createCoverLoader(getToken) {
         try {
             const folder = Gio.File.new_for_path(dir);
             const it = await call(folder, 'enumerate_children', 'standard::name', Gio.FileQueryInfoFlags.NONE);
+            // Batches one after the other on purpose: low priority, no rush
+            /* eslint-disable no-await-in-loop */
             for (let batch = await call(it, 'next_files', 32); batch.length; batch = await call(it, 'next_files', 32)) {
                 await Promise.all(batch.map(info => call(it.get_child(info), 'delete').catch(() => {})));
             }
+            /* eslint-enable no-await-in-loop */
             await call(it, 'close').catch(() => {});
-        } catch {} // Ordner gibt es noch nicht, oder abgebrochen
+        } catch {
+            // folder does not exist yet, or cancelled
+        }
     })();
 
     return {
@@ -65,15 +70,17 @@ export function createCoverLoader(getToken) {
             let msg = null;
             try {
                 msg = Soup.Message.new('GET', url);
-            } catch {}
+            } catch {
+                // invalid URL, handled below
+            }
             if (!msg)
-                throw new Error(`Ungültige Bild-URL: ${url}`);
+                throw new Error(`Invalid image URL: ${url}`);
             if (auth)
                 msg.request_headers.append('Authorization', `Bearer ${getToken()}`);
             const bytes = await fetch(msg);
             const type = msg.response_headers.get_content_type()?.[0] ?? '';
             if (msg.status_code !== 200 || !type.startsWith('image/') || bytes.get_size() > MAX_BYTES)
-                throw new Error(`Cover nicht ladbar (${msg.status_code}, ${type})`);
+                throw new Error(`Cover not loadable (${msg.status_code}, ${type})`);
 
             GLib.mkdir_with_parents(dir, 0o700);
             const ext = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif'}[type] ?? '';
@@ -87,7 +94,9 @@ export function createCoverLoader(getToken) {
             file.delete_async(GLib.PRIORITY_LOW, null, (f, res) => {
                 try {
                     f.delete_finish(res);
-                } catch {}
+                } catch {
+                    // already gone
+                }
             });
         },
 

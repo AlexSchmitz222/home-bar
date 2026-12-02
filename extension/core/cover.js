@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Cover-Art aus entity_picture. Home Assistant liefert meist einen Pfad über den
-// eigenen Proxy (/api/media_player_proxy/…), Music Assistant manchmal eine volle URL
-// zu seinem Bildserver. Der Token geht nur an den Home-Assistant-Server selbst,
-// nie an fremde Hosts. Desktop-neutral; das Laden steckt der Aufrufer ein.
+// Cover art from entity_picture. Home Assistant usually returns a path through its
+// own proxy (/api/media_player_proxy/…), Music Assistant sometimes a full URL to its
+// image server. The token is only sent to the Home Assistant server itself, never to
+// other hosts. Desktop-neutral; the caller plugs in the loading.
 
 const origin = url => {
     const m = /^(https?:\/\/[^/?#]+)/i.exec(url ?? '');
     return m ? m[1].toLowerCase() : null;
 };
 
-/** State + Server-URL → {url, auth} oder null (kein Bild). */
+/** State + server URL → {url, auth} or null (no image). */
 export function coverSource(state, baseUrl) {
     const pic = state?.attributes?.entity_picture;
     if (!pic || typeof pic !== 'string')
@@ -22,16 +22,16 @@ export function coverSource(state, baseUrl) {
     return null;
 }
 
-/** Nach einem Fehler so lange warten, bevor dasselbe Bild erneut geladen wird. */
+/** After an error, wait this long before loading the same image again. */
 export const RETRY_MS = 60 * 1000;
 const MAX_FAILED = 64;
 
 /**
- * Kleiner LRU-Zwischenspeicher für geladene Cover.
- * load(source) → Promise<value>, evict(value) räumt ein verdrängtes Bild weg,
- * onLoaded(url) meldet, dass ein Bild jetzt da ist (Oberfläche neu zeichnen).
- * Angeheftete URLs (pin) werden nie verdrängt – deren Datei zeigt noch ein Player
- * an (Menü, mpris:artUrl), auch wenn er pausiert und keine Updates mehr bekommt.
+ * Small LRU cache for loaded covers.
+ * load(source) → Promise<value>, evict(value) disposes of an evicted image,
+ * onLoaded(url) reports that an image is now available (redraw the UI).
+ * Pinned URLs (pin) are never evicted – a player still shows their file (menu,
+ * mpris:artUrl), even when it is paused and gets no more updates.
  */
 export class CoverCache {
     constructor({load, evict = () => {}, onLoaded = () => {}, size = 16, now = () => Date.now()}) {
@@ -40,14 +40,14 @@ export class CoverCache {
         this._onLoaded = onLoaded;
         this._size = size;
         this._now = now;
-        this._items = new Map();   // url → value (Reihenfolge = zuletzt benutzt)
+        this._items = new Map();   // url → value (order = least recently used first)
         this._pending = new Set();
-        this._failed = new Map();  // url → Zeitpunkt des Fehlers (erneuter Versuch nach RETRY_MS)
+        this._failed = new Map();  // url → time of the error (retried after RETRY_MS)
         this._pinned = new Set();
         this._closed = false;
     }
 
-    /** Geladenes Bild oder null; startet das Laden bei Bedarf. */
+    /** Loaded image or null; starts loading when needed. */
     get(source) {
         if (!source || this._closed)
             return null;
@@ -66,19 +66,19 @@ export class CoverCache {
         return null;
     }
 
-    /** Diese URLs sind gerade in Gebrauch und dürfen nicht verdrängt werden. */
+    /** These URLs are in use and must not be evicted. */
     pin(urls) {
         this._pinned = new Set(urls);
         this._trim();
     }
 
-    /** Fehler vergessen (z. B. nach einer Neuverbindung) – alles darf es erneut versuchen. */
+    /** Forget errors (e.g. after reconnecting) – everything may be tried again. */
     forgetFailures() {
         this._failed.clear();
     }
 
     _trim() {
-        // Älteste nicht angeheftete zuerst; sind alle angeheftet, darf es mehr werden
+        // Oldest unpinned first; if everything is pinned, the cache may grow
         for (const [url, value] of this._items) {
             if (this._items.size <= this._size)
                 break;
@@ -112,7 +112,7 @@ export class CoverCache {
         }
     }
 
-    /** Alles freigeben (disable). */
+    /** Release everything (disable). */
     clear() {
         this._closed = true;
         for (const value of this._items.values())

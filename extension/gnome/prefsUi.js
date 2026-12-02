@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Einstellungsfenster (GTK/Adwaita-Oberfläche). Absichtlich ohne resource:///-Importe,
-// damit es sich auch außerhalb von gnome-extensions testen lässt (tests/prefs_smoke.js).
-// Logik kommt aus lib/core/, Netzwerk und Schlüsselbund aus lib/platform/.
+// Preferences window (GTK/Adwaita UI). Deliberately without resource:/// imports, so it
+// can be tested outside gnome-extensions (tests/gnome/prefs_smoke.js).
+// Logic comes from core/, network and keyring from the other gnome/ adapters.
 //
-// Grundsatz: nichts abtippen müssen. Favoriten und Räume werden aus Listen der
-// echten Home-Assistant-Daten gewählt, nicht als ID eingetippt.
+// Principle: never make users type anything. Favorites and rooms are chosen from lists
+// of the real Home Assistant data, not typed in as IDs.
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
-import * as entities from './core/entities.js';
-import * as areas from './core/areas.js';
-import {connectOnce, normalizeBaseUrl} from './core/haConnection.js';
-import {describeError} from './core/errors.js';
-import {_, format, ngettext} from './core/i18n.js';
-import {loadSnapshot, snapshotSummary} from './core/home.js';
-import {findEntryId, findPlayers} from './core/musicAssistant.js';
-import {createConnection, schedule} from './platform/glib.js';
-import {LANGUAGE_NAMES} from './platform/language.js';
-import {lookupToken, storeToken, clearToken} from './platform/secret.js';
+import * as entities from '../core/entities.js';
+import * as areas from '../core/areas.js';
+import {connectOnce, normalizeBaseUrl} from '../core/haConnection.js';
+import {describeError} from '../core/errors.js';
+import {_, format, ngettext} from '../core/i18n.js';
+import {loadSnapshot, snapshotSummary} from '../core/home.js';
+import {findEntryId, findPlayers} from '../core/musicAssistant.js';
+import {createConnection, schedule} from './glib.js';
+import {LANGUAGE_NAMES} from './language.js';
+import {lookupToken, storeToken, clearToken} from './secret.js';
 
-// ---------------------------------------------------------------- Helfer
+// ---------------------------------------------------------------- Helpers
 
 function iconButton(iconName, tooltip, onClick) {
     const b = new Gtk.Button({
@@ -32,7 +32,7 @@ function iconButton(iconName, tooltip, onClick) {
     return b;
 }
 
-/** Einmal verbinden, alles Nötige laden, wieder trennen – derselbe Weg wie die Extension. */
+/** Connect once, load everything needed, disconnect – the same path as the extension. */
 async function fetchHome(baseUrl, token) {
     const conn = createConnection(baseUrl, token);
     await connectOnce(conn, schedule);
@@ -43,7 +43,7 @@ async function fetchHome(baseUrl, token) {
     }
 }
 
-/** Durchsuchbare Auswahlliste als Dialog. items: [{id, title, subtitle, icon}] */
+/** Searchable choice list as a dialog. items: [{id, title, subtitle, icon}] */
 function choose(parent, title, items, onPick) {
     const dialog = new Adw.Dialog({title, content_width: 440, content_height: 600});
     const view = new Adw.ToolbarView();
@@ -74,7 +74,7 @@ function choose(parent, title, items, onPick) {
         return !q || `${row.title} ${row.subtitle}`.toLowerCase().includes(q);
     });
     search.connect('search-changed', () => list.invalidate_filter());
-    search.connect('activate', () => {  // Enter nimmt den ersten Treffer
+    search.connect('activate', () => {  // Enter takes the first match
         for (let r = list.get_first_child(); r; r = r.get_next_sibling()) {
             if (r.get_child_visible()) {
                 r.emit('activated');
@@ -92,7 +92,7 @@ function choose(parent, title, items, onPick) {
     search.grab_focus();
 }
 
-/** Zeilen einer Gruppe bei jeder Einstellungsänderung neu aufbauen. */
+/** Rebuild the rows of a group on every settings change. */
 function dynamicRows(page, group, settings, key, build) {
     let rows = [];
     const refresh = () => {
@@ -106,14 +106,14 @@ function dynamicRows(page, group, settings, key, build) {
     return refresh;
 }
 
-// ---------------------------------------------------------------- Fenster
+// ---------------------------------------------------------------- Window
 
-/** languages: wählbare Sprachcodes (lib/platform/language.js → availableLanguages), Quellsprache zuerst. */
+/** languages: selectable language codes (gnome/language.js → availableLanguages), source language first. */
 export function buildPreferences(window, settings, languages = ['en']) {
     window.search_enabled = false;
     const toast = title => window.add_toast?.(new Adw.Toast({title}));
 
-    // Daten aus HA, gefüllt nach erfolgreichem Verbindungstest
+    // Data from HA, filled after a successful connection test
     let states = new Map();
     let rooms = [];
     let areaOfEntity = new Map();
@@ -130,8 +130,8 @@ export function buildPreferences(window, settings, languages = ['en']) {
         const snap = await fetchHome(settings.get_string('server-url'), token);
         const playerIds = new Set(findPlayers(snap.entityRegistry));
         states = new Map(snap.states.map(s => [s.entity_id, s]));
-        rooms = areas.listRooms({...snap, playerIds, states}); // alle Bereiche, auch leere
-        // Raum jeder Entität (nicht nur Licht/Player) – für die Favoriten-Unterzeilen
+        rooms = areas.listRooms({...snap, playerIds, states}); // all areas, including empty ones
+        // Room of every entity (not only lights/players) – for the favorite subtitles
         areaOfEntity = areas.entityAreaMap(snap.entityRegistry, snap.deviceRegistry);
         refreshFavorites();
         refreshRooms();
@@ -140,7 +140,7 @@ export function buildPreferences(window, settings, languages = ['en']) {
         return [snapshotSummary(snap, maAvailable, playerIds.size), ...snap.warnings].join('\n');
     }
 
-    // ------------------------------------------------ Seite: Verbindung
+    // ------------------------------------------------ Page: Connection
     const connPage = new Adw.PreferencesPage({title: _('Connection'), icon_name: 'network-server-symbolic'});
     window.add(connPage);
 
@@ -215,7 +215,7 @@ export function buildPreferences(window, settings, languages = ['en']) {
     });
     ha.add(clear);
 
-    // Sprache: Systemsprache oder jede mitgelieferte Übersetzung
+    // Language: system language or any bundled translation
     const langGroup = new Adw.PreferencesGroup({title: _('Language')});
     connPage.add(langGroup);
     const langOptions = [['', _('System language')], ...languages.map(code => [code, LANGUAGE_NAMES[code] ?? code])];
@@ -232,11 +232,11 @@ export function buildPreferences(window, settings, languages = ['en']) {
     langRow.connect('notify::selected', () => settings.set_string('language', langOptions[langRow.selected][0]));
     langGroup.add(langRow);
 
-    // ------------------------------------------------ Seite: Menü
+    // ------------------------------------------------ Page: Menu
     const menuPage = new Adw.PreferencesPage({title: _('Menu'), icon_name: 'view-list-symbolic'});
     window.add(menuPage);
 
-    // Räume: ein Schalter pro Raum, nichts abtippen
+    // Rooms: one switch per room, nothing to type
     const roomGroup = new Adw.PreferencesGroup({
         title: _('Rooms'),
         description: _('Rooms from Home Assistant with their lights and Music Assistant players. Rooms switched off do not appear in the menu.'),
@@ -276,7 +276,7 @@ export function buildPreferences(window, settings, languages = ['en']) {
     };
     refreshRooms();
 
-    // Schnelleinstellungen: ein Raum, aus der Liste gewählt
+    // Quick Settings: one room, chosen from the list
     const quickGroup = new Adw.PreferencesGroup({
         title: _('Quick Settings'),
         description: _('Toggle for one room in the system menu at the top right: a click switches the light, the arrow opens volume and scenes.'),
@@ -381,7 +381,7 @@ export function buildPreferences(window, settings, languages = ['en']) {
     limit.connect('notify::value', () => settings.set_int('search-limit', limit.value));
     searchGroup.add(limit);
 
-    // Beim Öffnen still im Hintergrund prüfen, damit Namen statt IDs erscheinen
+    // Quietly test in the background on opening, so names appear instead of IDs
     lookupToken().then(t => {
         token.title = tokenTitle(!!t);
         if (t)

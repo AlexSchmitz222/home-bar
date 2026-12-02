@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Räume: Lichter und Music-Assistant-Player den Home-Assistant-Bereichen zuordnen.
-// Eine Entität gehört zum Bereich, der an ihr selbst eingetragen ist, sonst zum
-// Bereich ihres Geräts. Desktop-neutral.
+// Rooms: assign lights, Music Assistant players and scenes to Home Assistant areas.
+// An entity belongs to the area set on itself, otherwise to the area of its device.
+// Desktop-neutral.
 
 import {_, compareText, format, ngettext} from './i18n.js';
 
-/** Entitäten, die Nutzer in HA sehen (nicht deaktiviert/versteckt, keine Konfig/Diagnose). */
+/** Entities users see in HA (not disabled/hidden, no config/diagnostic entities). */
 export function usableEntity(e) {
     return !e.disabled_by && !e.hidden_by && !e.entity_category;
 }
 
-/** Map entity_id → area_id (Entität vor Gerät). */
+/** Map entity_id → area_id (entity before device). */
 export function entityAreaMap(entityRegistry, deviceRegistry) {
     const deviceArea = new Map(deviceRegistry.map(d => [d.id, d.area_id]));
     const map = new Map();
@@ -24,8 +24,8 @@ export function entityAreaMap(entityRegistry, deviceRegistry) {
 }
 
 /**
- * Alle Räume mit ihren Lichtern und Playern, alphabetisch.
- * states: Map entity_id → State (nur existierende Entitäten zählen).
+ * All rooms with their lights, players and scenes, sorted by name.
+ * states: Map entity_id → state (only existing entities count).
  * → [{id, name, icon, lights: [entity_id], players: [entity_id], scenes: [entity_id]}]
  */
 export function listRooms({areas, entityRegistry, deviceRegistry, playerIds, states}) {
@@ -56,19 +56,19 @@ export function listRooms({areas, entityRegistry, deviceRegistry, playerIds, sta
 
 export const isEmptyRoom = room => !room.lights.length && !room.players.length;
 
-/** Räume fürs Menü: nicht leer und nicht ausgeblendet. */
+/** Rooms for the menu: not empty and not hidden. */
 export function visibleRooms(rooms, hiddenAreas) {
     const hidden = new Set(hiddenAreas);
     return rooms.filter(r => !isEmptyRoom(r) && !hidden.has(r.id));
 }
 
-/** Player ohne (sichtbaren) Raum – die erscheinen weiter unter „Musik“. */
+/** Players without a (visible) room – they stay under “Music”. */
 export function playersOutsideRooms(playerIds, rooms) {
     const inRooms = new Set(rooms.flatMap(r => r.players));
     return [...playerIds].filter(id => !inRooms.has(id));
 }
 
-/** Lichtzustand eines Raums: {on, total, text}. Nicht erreichbare Lichter zählen nicht. */
+/** Light state of a room: {on, total, text}. Unreachable lights do not count. */
 export function roomLightSummary(room, states) {
     const available = room.lights.filter(id => {
         const s = states.get(id)?.state;
@@ -88,12 +88,12 @@ export function roomLightSummary(room, states) {
     return {on, total, text};
 }
 
-/** Ein Klick auf den Raum: irgendein Licht an → alle aus, sonst alle an. */
+/** One click on the room: any light on → all off, otherwise all on. */
 export function roomToggleService(room, states) {
     return roomLightSummary(room, states).on > 0 ? 'turn_off' : 'turn_on';
 }
 
-/** Beschreibung für die Einstellungen: „3 Lichter, 1 Player“. */
+/** Description for the preferences: “3 lights, 1 player”. */
 export function roomContents(room) {
     const parts = [];
     if (room.lights.length)
@@ -104,8 +104,8 @@ export function roomContents(room) {
 }
 
 /**
- * Zustand des Schnelleinstellungs-Schalters für einen Raum:
- * {checked, reactive, subtitle}. Ohne erreichbares Licht ist der Schalter nicht klickbar.
+ * State of the Quick Settings toggle for a room:
+ * {checked, reactive, subtitle}. Without a reachable light the toggle cannot be clicked.
  */
 export function quickToggleState(room, states) {
     if (!room.lights.length)
@@ -114,7 +114,7 @@ export function quickToggleState(room, states) {
     return {checked: on > 0, reactive: total > 0, subtitle: text};
 }
 
-/** Auswahlliste für den Schnelleinstellungs-Raum: Räume mit Lichtern oder Playern. */
+/** Choices for the Quick Settings room: rooms with lights or players. */
 export function pickableRooms(rooms) {
     return rooms.filter(r => !isEmptyRoom(r)).map(r => ({
         id: r.id, title: r.name, subtitle: roomContents(r), icon: 'user-home-symbolic',

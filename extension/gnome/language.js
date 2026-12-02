@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Sprachwahl (GJS): Systemsprache über GNOMEs gettext oder eine gewählte Sprache aus
-// dem eigenen kompilierten Katalog (warum, steht in core/i18n.js). Muster aus
-// framework-port-advisor. ext: Extension bzw. ExtensionPreferences (path, metadata,
+// Language choice (GJS): system language through GNOME's gettext, or a chosen language
+// from the extension's own compiled catalog (core/i18n.js explains why). Pattern from
+// framework-port-advisor. ext: Extension or ExtensionPreferences (path, metadata,
 // gettext, ngettext).
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {catalogTranslator, parseMo, setTranslator} from '../core/i18n.js';
 
-/** Quellsprache aller Texte. */
+/** Source language of all texts. */
 export const SOURCE_LANGUAGE = 'en';
 
-/** Sprachnamen in der jeweiligen Sprache; unbekannte Codes erscheinen als Code. */
+/** Language names in their own language; unknown codes are shown as the code. */
 export const LANGUAGE_NAMES = {en: 'English', de: 'Deutsch'};
 
 function catalogPath(ext, lang) {
@@ -26,11 +26,13 @@ function listDir(path) {
         for (let info = it.next_file(null); info; info = it.next_file(null))
             names.push(info.get_name());
         it.close(null);
-    } catch {} // kein locale-Ordner: nur die Quellsprache
+    } catch {
+        // no locale folder: only the source language
+    }
     return names;
 }
 
-/** Wählbare Sprachen: Quellsprache plus jede mitgelieferte Übersetzung. */
+/** Selectable languages: the source language plus every bundled translation. */
 export function availableLanguages(ext) {
     const translated = listDir(GLib.build_filenamev([ext.path, 'locale']))
         .filter(lang => lang !== SOURCE_LANGUAGE && GLib.file_test(catalogPath(ext, lang), GLib.FileTest.EXISTS))
@@ -38,7 +40,7 @@ export function availableLanguages(ext) {
     return [SOURCE_LANGUAGE, ...translated];
 }
 
-/** Übersetzer für lang setzen ('' = Systemsprache). */
+/** Install the translator for lang ('' = system language). */
 export function applyLanguage(ext, lang) {
     if (!lang) {
         setTranslator(ext.gettext.bind(ext), ext.ngettext.bind(ext));
@@ -53,10 +55,10 @@ export function applyLanguage(ext, lang) {
         const [gettext, ngettext] = catalogTranslator(parseMo(bytes));
         setTranslator(gettext, ngettext, lang);
     } catch (e) {
-        console.warn(`Home Bar: Übersetzung „${lang}“ nicht verfügbar, nehme die Systemsprache: ${e}`);
+        console.warn(`Home Bar: translation "${lang}" not available, using the system language: ${e}`);
         setTranslator(ext.gettext.bind(ext), ext.ngettext.bind(ext));
     }
 }
 
-/** Beim Deaktivieren: zurück auf die Quelltexte. */
+/** On disable: back to the source texts. */
 export const resetLanguage = () => setTranslator();

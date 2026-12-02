@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Regeln rund um Entitäten: was schaltbar ist, wie etwas beschriftet wird,
-// Favoritenlisten bearbeiten. Desktop-neutral (Icon-Namen sind freedesktop-Namen).
+// Rules around entities: what can be switched, how things are labelled, editing the
+// favorites list. Desktop-neutral (icon names are freedesktop names).
 
 import {_, N_, compareText, format} from './i18n.js';
 
-// Domains, die im Menü sinnvoll sind (schalten, auslösen oder anzeigen)
+// Domains that make sense in the menu (switch, trigger or display)
 export const DOMAIN_ICONS = {
     light: 'display-brightness-symbolic',
     switch: 'system-shutdown-symbolic',
@@ -21,7 +21,7 @@ export const DOMAIN_ICONS = {
 
 export const SWITCHABLE = ['light', 'switch', 'fan', 'input_boolean', 'automation', 'script'];
 
-// Zustände für die Anzeige (übersetzt mit stateText)
+// States for display (translated with stateText)
 export const STATE_TEXT = {
     // Translators: state of a device
     on: N_('on'),
@@ -36,7 +36,7 @@ export const STATE_TEXT = {
     unknown: N_('unknown'),
 };
 
-/** Zustand übersetzt; unbekannte Zustände unverändert. */
+/** Translated state; unknown states unchanged. */
 export const stateText = state => (STATE_TEXT[state] ? _(STATE_TEXT[state]) : state);
 
 export const domainOf = id => id.split('.')[0];
@@ -46,14 +46,14 @@ export const friendlyName = (state, id) => state?.attributes?.friendly_name || i
 export const isOn = state => state?.state === 'on';
 
 /**
- * Dienst für einen Schalter: immer ausdrücklich an/aus statt „toggle“. Kommt ein
- * Klick doppelt an (oder eine Rückmeldung als Klick), bleibt der Zustand stabil.
+ * Service for a switch: always explicit on/off instead of “toggle”. If a click
+ * arrives twice (or feedback is taken for a click), the state stays stable.
  */
 export const switchService = on => (on ? 'turn_on' : 'turn_off');
 
 export const isUnavailable = state => !state || state.state === 'unavailable';
 
-/** Wie ein Favorit im Menü erscheint: 'switch' | 'scene' | 'sensor' */
+/** How a favorite appears in the menu: 'switch' | 'scene' | 'sensor' */
 export function deviceKind(id) {
     const domain = domainOf(id);
     if (SWITCHABLE.includes(domain))
@@ -63,7 +63,7 @@ export function deviceKind(id) {
     return 'sensor';
 }
 
-/** „Temperatur Bad: 21.5 °C“ – Zustände übersetzt, Einheit angehängt. */
+/** “Bathroom temperature: 21.5 °C” – states translated, unit appended. */
 export function sensorText(state, id) {
     const name = friendlyName(state, id);
     if (!state)
@@ -74,8 +74,8 @@ export function sensorText(state, id) {
 }
 
 /**
- * Anzeigenamen für eine Gruppe (z. B. alle Player): gleiche Namen bekommen den
- * Entity-Namen angehängt („Wohnzimmer · wohnzimmer_2“), damit man sie in HA findet.
+ * Display names for a group (e.g. all players): equal names get the entity name
+ * appended (“Living room · living_room_2”), so they can be found in HA.
  */
 export function uniqueNames(ids, states) {
     const names = new Map([...ids].map(id => [id, friendlyName(states.get(id), id)]));
@@ -89,7 +89,7 @@ export function uniqueNames(ids, states) {
     return names;
 }
 
-/** Beschriftung eines Players: läuft etwas, dann Titel – Künstler, sonst der Zustand. */
+/** Label of a player: title – artist while playing, otherwise the state. */
 export function playerLabel(state, id, displayName = null) {
     const a = state?.attributes ?? {};
     const name = displayName ?? friendlyName(state, id);
@@ -104,8 +104,8 @@ export const playButtonIcon = state => state?.state === 'playing'
     : 'media-playback-start-symbolic';
 
 /**
- * Ziel für Suchergebnisse: der gewählte Player (wenn es ihn gibt und er erreichbar ist),
- * sonst der spielende, sonst der erste.
+ * Target for search results: the chosen player (if it exists and is reachable),
+ * otherwise the playing one, otherwise the first.
  */
 export function targetPlayer(playerIds, states, preferred = '') {
     const ids = [...playerIds];
@@ -115,8 +115,8 @@ export function targetPlayer(playerIds, states, preferred = '') {
 }
 
 /**
- * Auswahl „Abspielen auf“: Automatisch + alle Player, alphabetisch.
- * names: Map id → Anzeigename (uniqueNames). → [{id, label, selected}]
+ * Choices for “Play on”: automatic + all players, sorted by name.
+ * names: Map id → display name (uniqueNames). → [{id, label, selected}]
  */
 export function targetChoices(playerIds, names, preferred = '') {
     const chosen = playerIds.has(preferred) ? preferred : '';
@@ -126,7 +126,7 @@ export function targetChoices(playerIds, names, preferred = '') {
     return [{id: '', label: _('Automatic (playing player)'), selected: chosen === ''}, ...players];
 }
 
-/** Zeile über der Suche: „Abspielen auf: Küche“ bzw. „… automatisch (Küche)“. */
+/** Row above the search: “Play on: Kitchen” or “… automatic (Kitchen)”. */
 export function targetLabel(target, names, preferred = '') {
     const name = target ? names.get(target) ?? target : null;
     if (!name)
@@ -137,8 +137,8 @@ export function targetLabel(target, names, preferred = '') {
 }
 
 /**
- * Auswahlliste „Gerät hinzufügen“: nur sinnvolle Domains, ohne bereits gewählte,
- * alphabetisch; areaNameOf(entityId) liefert optional den Raum für die Unterzeile.
+ * Choices for “Add device”: only useful domains, without those already chosen,
+ * sorted by name; areaNameOf(entityId) optionally returns the room for the subtitle.
  */
 export function pickableEntities(states, favorites, areaNameOf = () => null) {
     return [...states]
@@ -155,7 +155,7 @@ export function pickableEntities(states, favorites, areaNameOf = () => null) {
         .sort((a, b) => compareText(a.title, b.title));
 }
 
-/** Eintrag i eine Position nach oben schieben (neue Liste). */
+/** Move entry i up by one position (new list). */
 export function moveUp(list, i) {
     if (i <= 0 || i >= list.length)
         return [...list];

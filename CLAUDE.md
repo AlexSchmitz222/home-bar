@@ -1,113 +1,113 @@
-# Home Bar – Hinweise für Claude Code
+# Home Bar – notes for Claude Code
 
-(Hieß bis v1 „Home Hub“ / `home-hub@…`; umbenannt vor der ersten Veröffentlichung.)
+(Called “Home Hub” / `home-hub@…` until v1; renamed before the first publication.)
 
-GNOME-Shell-Extension (GNOME 49/50, ES-Module, GJS), die Home Assistant und
-Music Assistant ins Panel bringt. Schwesterprojekte mit gleichem Stil:
-`alexschmitz222/emoji-everywhere` und `alexschmitz222/media-deck` (früher gnome-mpris-label).
+GNOME Shell extension (GNOME 50, ES modules, GJS) that brings Home Assistant and Music
+Assistant into the top bar. Sister projects in the same style:
+`AlexSchmitz222/emoji-everywhere` and `AlexSchmitz222/media-deck` (formerly gnome-mpris-label).
+The general rules (layout, build script, releases, language) are in the user's global
+CLAUDE.md; this file only adds what is specific to Home Bar.
 
-## Ziel und Leitlinie
+## Goal and guideline
 
-Die vorhandenen HA-Extensions waren schwer einzurichten oder umständlich zu bedienen.
-Deshalb gilt für jede Änderung:
+The existing HA extensions were hard to set up or awkward to use. So every change follows:
 
-- **Nichts abtippen:** Entitäten, Räume und Player werden aus Listen gewählt, nie als ID eingegeben.
-- **Einrichtung in unter einer Minute:** URL + Token, „Verbindung testen“ zeigt sofort, ob es klappt.
-- **Fehler verständlich anzeigen:** im Menü-Status und in der Statuszeile der Einstellungen, in der gewählten Sprache.
-- **Wenige Klicks:** Häufiges (Licht, Play/Pause, Lautstärke) direkt im ersten Menü, nicht in Untermenüs.
+- **Nothing to type:** entities, rooms and players are picked from lists, never entered as IDs.
+- **Setup in under a minute:** URL + token, “Test connection” shows at once whether it works.
+- **Understandable errors:** in the menu status and in the preferences' status line, in the
+  chosen language.
+- **Few clicks:** frequent things (lights, play/pause, volume) directly in the first menu,
+  not in submenus.
 
-## Konventionen
+## Conventions
 
-- **Mehrsprachig:** Sichtbare Texte stehen auf **Englisch** im Code, markiert mit `_()`, `N_()`
-  oder `ngettext()` aus `lib/core/i18n.js`, Platzhalter über `format('%s', …)`; die deutsche
-  Übersetzung liegt in `po/de.po`. Neue Texte: `python3 tools/i18n.py extract && python3 tools/i18n.py update`,
-  dann `po/de.po` ergänzen – `./build.sh test` scheitert bei fehlenden Übersetzungen.
-  Sprache wählbar (`language`: '' = System, sonst eigener `.mo`-Katalog über `lib/platform/language.js`).
-  Konstanten mit Text als `N_()` und erst beim Anzeigen `_()`, sonst greift die Sprachwahl nicht.
-- Kommentare auf **Deutsch**, Code-Bezeichner auf Englisch. Log-Ausgaben (`console.*`) bleiben unübersetzt.
-- Jede Datei beginnt mit `// SPDX-License-Identifier: GPL-2.0-or-later`.
-- `lib/prefsUi.js` darf **keine** `resource:///`-Importe haben, damit `tests/prefs_smoke.js` läuft.
-- `lib/core/` ist desktop-neutral: **keine** `gi://`- oder `resource://`-Importe. Entscheidungen,
-  Regeln, Texte und Protokoll gehören dorthin und werden in `tests/core.test.mjs` mit node getestet.
-  Plattformzugriffe laufen über dünne Adapter in `lib/platform/` (Soup/GLib, libsecret).
-- Muster aus emoji-everywhere wiederverwenden: `choose()` (durchsuchbarer Dialog),
-  `dynamicRows()` (Gruppe neu aufbauen bei Settings-Änderung), `iconButton()`.
-- Alle Timeouts/Signale in `disable()` bzw. `destroy()` aufräumen (EGO-Review-Regeln).
-- Keine synchronen Netzwerk- oder Keyring-Aufrufe im Shell-Prozess.
-- Menü-Schalter immer über `ui/switchItem.js` (`switchItem()`/`syncSwitch()`) und mit
-  `turn_on`/`turn_off`: `setToggleState()` löst in GNOME 50 selbst `toggled` aus (Flacker-Schleife).
-- `HAConnection` (`lib/core/haConnection.js`) erbt vom eigenen `Emitter` (`on()`/`off()`/`offAll()`),
-  nicht von `Signals.EventEmitter` – so nutzen Shell **und** Einstellungen dieselbe Verbindung.
-  Socket und Timer werden eingesteckt (`lib/platform/glib.js` → `createConnection()`).
+- **Multilingual:** visible texts are **English** in the code, marked with `_()`, `N_()` or
+  `ngettext()` from `extension/core/i18n.js`, placeholders via `format('%s', …)`; the German
+  translation is `po/de.po`. New texts: `python3 tools/i18n.py extract && python3 tools/i18n.py update`,
+  then complete `po/de.po` – `tools/build.sh test` fails on missing translations.
+  Language selectable (`language`: '' = system, otherwise own `.mo` catalog via
+  `extension/gnome/language.js`). Constants with text use `N_()` and `_()` only when shown,
+  otherwise the language choice does not apply.
+- Comments, log output (`console.*`) and script output are English; log output is not translated.
+- Every file starts with an `SPDX-License-Identifier: GPL-2.0-or-later` line.
+- `extension/gnome/prefsUi.js` must **not** have `resource:///` imports, so
+  `tests/gnome/prefs_smoke.js` can run.
+- `extension/core/` is desktop-neutral: **no** `gi://` or `resource://` imports. Decisions,
+  rules, texts and protocol belong there and are tested with node in `tests/core.test.mjs`.
+  Platform access goes through thin adapters in `extension/gnome/` (Soup/GLib, libsecret, D-Bus).
+- Reuse patterns from emoji-everywhere: `choose()` (searchable dialog), `dynamicRows()`
+  (rebuild a group on settings changes), `iconButton()`.
+- Clean up all timeouts/signals in `disable()` or `destroy()` (EGO review rules).
+- No synchronous network or keyring calls in the shell process.
+- Menu switches always via `gnome/switchItem.js` (`switchItem()`/`syncSwitch()`) and with
+  `turn_on`/`turn_off`: `setToggleState()` emits `toggled` itself in GNOME 50 (flicker loop).
+- `HAConnection` (`core/haConnection.js`) extends the own `Emitter` (`on()`/`off()`/`offAll()`),
+  not `Signals.EventEmitter` – so the shell **and** the preferences use the same connection.
+  Socket and timers are plugged in (`gnome/glib.js` → `createConnection()`).
 
-## Architektur
+## Architecture
 
-- Eine WebSocket-Verbindung zu Home Assistant (`lib/core/haConnection.js` + Adapter `lib/platform/glib.js`).
-  Auch „Verbindung testen“ in den Einstellungen geht darüber (nicht über REST), damit der Test
-  denselben Weg prüft wie die Extension.
-- Nach `ready` lädt `lib/core/home.js` einen Gesamtstand (States, Entity-/Device-/Area-Registry,
-  MA-Config-Eintrag). Registry-Befehle brauchen einen Admin-Token; fehlen Rechte, gibt es Warnungen
-  statt eines Abbruchs.
-- Räume (`lib/core/areas.js`): Bereich der Entität, sonst der ihres Geräts; nur sichtbare
-  Entitäten (nicht deaktiviert/versteckt, keine Konfig/Diagnose). `hidden-areas` blendet aus.
-- Music Assistant **über die HA-Integration**: `music_assistant.search` (mit
+- One WebSocket connection to Home Assistant (`core/haConnection.js` + adapter `gnome/glib.js`).
+  “Test connection” in the preferences uses it too (not REST), so the test checks the same
+  path as the extension.
+- After `ready`, `core/home.js` loads a snapshot (states, entity/device/area registry, MA
+  config entry). Registry commands need an admin token; without the rights there are warnings
+  instead of a failure.
+- Rooms (`core/areas.js`): area of the entity, otherwise that of its device; only visible
+  entities (not disabled/hidden, no config/diagnostic). `hidden-areas` hides rooms.
+- Music Assistant **through the HA integration**: `music_assistant.search` (with
   `return_response`), `music_assistant.play_media`, `media_player.*`.
-  MA-Player = Entity-Registry-Einträge mit `platform == "music_assistant"`.
-- Die direkte MA-API (Port 8095) erst einbauen, wenn etwas über HA nicht geht
-  (z. B. Warteschlange bearbeiten).
-- Token im Schlüsselbund (`lib/platform/secret.js`); Änderung signalisiert `token-serial` in GSettings.
-- Soup begrenzt WebSocket-Nachrichten auf 128 KiB – `max_incoming_payload_size` muss hochgesetzt
-  bleiben, sonst scheitert `get_states` bei echten Installationen.
+  MA players = entity registry entries with `platform == "music_assistant"`.
+- Only add the direct MA API (port 8095) when something cannot be done through HA
+  (e.g. editing the queue).
+- Token in the keyring (`gnome/secret.js`); a change is signalled by `token-serial` in GSettings.
+- Soup limits WebSocket messages to 128 KiB – `max_incoming_payload_size` must stay raised,
+  otherwise `get_states` fails on real installations.
+- MPRIS export: Home Bar exports the MA players **itself** on the session bus, from the shell
+  process (one bus connection per player, released in `disable()`) – **no** separate service
+  and no direct JS coupling to other extensions. Bus name `org.mpris.MediaPlayer2.homebar.<player>`,
+  path `/org/mpris/MediaPlayer2`, interfaces `org.mpris.MediaPlayer2` + `.Player` (incl.
+  `Volume`, `Raise` = open the Home Bar menu), plus `io.github.alexschmitz222.MediaDeck1`
+  with `DeviceName` (s) and `Remote` (b). The contract is in media-deck's `HACKING.md`
+  (“Other sources”). Rules in `core/mpris.js`, D-Bus export in `gnome/mpris.js`.
 
-## Testen
-
-```bash
-./build.sh test                 # node --test tests/  +  Smoke-Test der Einstellungen
-tools/devshell.sh               # verschachtelte Shell, abgeschottet (eigener Bus, dconf, Schlüsselbund)
-HOME_BAR_DEBUG=open tools/devshell.sh   # Menü nach dem Laden aufklappen (quick: Schnelleinstellungen) …
-source ~/.cache/home-bar-devshell/env && gjs -m tools/screenshot.js /tmp/menu.png   # … und ansehen
-tools/devshell.sh --reset       # Testzustand (inkl. Test-Schlüsselbund mit Token) löschen
-```
-
-`tools/devshell.sh` braucht `mutter-dev-bin` (liefert `/usr/libexec/mutter-devkit`). Es setzt
-`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_RUNTIME_DIR` **vor** `dbus-run-session` um – sonst schreiben
-per D-Bus gestartete Dienste (dconf-service, gnome-keyring) in die echte Sitzung. Das Log steht in
-`~/.cache/home-bar-devshell/shell.log`; `HOME_BAR_DEBUG` schreibt dort nur Zusammenfassungen.
-
-## Installieren / Release
+## Testing
 
 ```bash
-./build.sh install    # testen, packen, gnome-extensions install --force (ersetzt Dev-Symlink)
-./build.sh release    # releases/<uuid>-v<version>.shell-extension.zip – vorher "version" hochzählen
+tools/build.sh test             # node tests, lint, translation check, gjs tests
+tools/devshell.sh               # nested shell, isolated (own bus, dconf, keyring)
+HOME_BAR_DEBUG=open tools/devshell.sh   # open the menu after loading (quick: Quick Settings) …
+source ~/.cache/home-bar-devshell/env && gjs -m tools/screenshot.js /tmp/menu.png   # … and look at it
+tools/devshell.sh --reset       # delete the test state (incl. test keyring with token)
 ```
 
-## Roadmap (in dieser Reihenfolge)
+`tools/devshell.sh` needs `mutter-dev-bin` (provides `/usr/libexec/mutter-devkit`). It sets
+`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_RUNTIME_DIR` **before** `dbus-run-session` – otherwise
+services started over D-Bus (dconf-service, gnome-keyring) write into the real session. The
+log is in `~/.cache/home-bar-devshell/shell.log`; `HOME_BAR_DEBUG` only writes summaries there.
 
-1. ~~**Erstinstallation durchspielen**~~ – erledigt (v1, getestet gegen HA 2026.11.1).
-2. ~~**Räume**~~ – erledigt: Abschnitt „Räume“ im Menü (Ein-Klick-Licht pro Raum, Lichter und
-   MA-Player im Untermenü), Ein-/Ausblenden in den Einstellungen.
-3. ~~**Quick Settings**~~ – erledigt (v2): `ui/quickToggle.js`, Raum in den Einstellungen
-   wählbar (`quick-room`). Klick = Licht an/aus, Menü = einzelne Lichter, Lautstärke, Szenen
-   (Szenen = `scene.*` mit Bereich, siehe `listRooms`).
-4. ~~**Gruppieren**~~ – erledigt (v4): „Zusammen abspielen mit“ unter jedem Player.
-   Familie = Hersteller des Geräts (Device-Registry), Kandidaten brauchen das
-   GROUPING-Feature; Regeln in `musicAssistant.js` (`groupCandidates`, `groupAction`).
-5. ~~**Zielplayer für die Suche**~~ – erledigt (v7): Untermenü „Abspielen auf“ unter dem
-   Suchfeld, Auswahl in `search-target` (leer = automatisch); Regeln `targetPlayer`/`targetChoices`.
-6. ~~**Cover-Art**~~ – erledigt (v8): `core/cover.js` (Token nur an den HA-Host),
-   `platform/covers.js` legt Bilder unter `~/.cache/home-bar/covers/` ab (Menü-Symbol + `mpris:artUrl`).
-7. ~~**MPRIS-Export**~~ – erledigt (v8): `core/mpris.js` (`MprisSync`), `platform/mpris.js`
-   (eine Busverbindung pro Player), `lib/media.js`; nur spielende/pausierte Player, Schalter
-   `mpris-export`. Entscheidung (2026-12-01): Home Bar meldet die MA-Player **selbst** als MPRIS
-   auf dem Session-Bus an, direkt aus dem Shell-Prozess (`Gio.DBus.session.own_name` +
-   exportierte Objekte, in `disable()` wieder freigeben) – **kein** separater Python-Dienst.
-   So sehen media-deck, GNOMEs Medienanzeige, Sperrbildschirm und Medientasten die Player,
-   ohne dass die Extensions voneinander wissen. Keine direkte JS-Kopplung zwischen den Extensions.
-   - Busname `org.mpris.MediaPlayer2.homebar.<player>`, Pfad `/org/mpris/MediaPlayer2`,
-     Schnittstellen `org.mpris.MediaPlayer2` + `.Player` (inkl. `Volume`, `Raise` = Home-Bar-Menü öffnen).
-   - Zusatz-Schnittstelle `io.github.alexschmitz222.MediaDeck1` am selben Pfad:
-     `DeviceName` (s, z. B. „Wohnzimmer“) und `Remote` (b, true = spielt nicht an diesem PC).
-     media-deck liest sie optional; Vertrag steht in media-deck `HACKING.md` („Other sources“).
-   - Protokoll-/Zustandslogik (MA-State → MPRIS-Eigenschaften) in `lib/core/`, D-Bus-Export als
-     Adapter in `lib/platform/`.
-8. Bei vielen Entitäten `subscribe_entities` mit gefilterter Liste statt `subscribe_events`.
+When run from VS Code (snap), gjs needs a clean environment, e.g.
+`env -i HOME=$HOME PATH=<node dir>:/usr/bin:/bin XDG_RUNTIME_DIR=… WAYLAND_DISPLAY=… tools/build.sh test`.
+
+## Install / release
+
+```bash
+tools/build.sh install    # test, pack, gnome-extensions install --force (replaces a dev symlink)
+tools/build.sh release    # releases/<uuid>-v<version>.shell-extension.zip – raise version-name first
+```
+
+Release: raise `version-name` in `extension/metadata.json`, add a section to `CHANGELOG.md`,
+run `tools/build.sh release`, commit as `Release <version>`, tag `v<version>`.
+
+## Roadmap
+
+1. ~~First install against a real HA~~ – done (v1, tested against HA 2026.11.1).
+2. ~~Rooms~~ – done.
+3. ~~Quick Settings~~ – done (v2): `gnome/quickToggle.js`, room chosen in the preferences
+   (`quick-room`).
+4. ~~Grouping~~ – done (v4): “Play together with” under each player. Family = manufacturer
+   of the device; candidates need the GROUPING feature; rules in `core/musicAssistant.js`.
+5. ~~Target player for the search~~ – done (v7): `search-target` (empty = automatic).
+6. ~~Cover art~~ – done (v8): `core/cover.js` (token only to the HA host), `gnome/covers.js`.
+7. ~~MPRIS export~~ – done (v8): `core/mpris.js`, `gnome/mpris.js`, `gnome/media.js`.
+8. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Technische Fehlermeldungen (Soup, Gio, Home Assistant) in verständliche Sätze
-// übersetzen – für die Statuszeile im Menü und in den Einstellungen.
+// Turn technical error messages (Soup, Gio, Home Assistant) into understandable
+// sentences – for the status line in the menu and in the preferences.
 
 import {_, N_} from './i18n.js';
 
@@ -14,6 +14,7 @@ const RULES = [
         N_('Home Assistant not reachable – is the server running, is the port correct?')],
     [/No route to host|Network is unreachable|Host is unreachable/i,
         N_('Network unreachable')],
+    // Also matches the German GLib message, which a German system locale produces
     [/timed? ?out|Zeitüberschreitung/i,
         N_('Timeout – Home Assistant is not responding')],
     [/certificate|TLS/i,
@@ -24,7 +25,7 @@ const RULES = [
         N_('Connection lost')],
 ];
 
-/** Fehler (Error, GLib.Error oder Text) → kurzer deutscher Satz. */
+/** Error (Error, GLib.Error or text) → short sentence in the chosen language. */
 export function describeError(err) {
     const text = typeof err === 'string' ? err : err?.message ?? String(err);
     for (const [pattern, friendly] of RULES) {

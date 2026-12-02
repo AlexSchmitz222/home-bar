@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Music-Assistant-Player als MPRIS-Player: welche angemeldet werden, welche
-// Eigenschaften sie haben und was MPRIS-Befehle in Home Assistant auslösen.
-// Desktop-neutral – der D-Bus-Export steckt als Adapter in lib/platform/mpris.js.
+// Music Assistant players as MPRIS players: which are exported, which properties
+// they have and what MPRIS commands trigger in Home Assistant.
+// Desktop-neutral – the D-Bus export is an adapter in gnome/mpris.js.
 //
-// Vertrag mit media-deck (dort HACKING.md, „Other sources“): Busname
-// org.mpris.MediaPlayer2.homebar.<player>, Pfad /org/mpris/MediaPlayer2, dazu die
-// Schnittstelle io.github.alexschmitz222.MediaDeck1 mit DeviceName (s) und Remote (b).
+// Contract with media-deck (its HACKING.md, “Other sources”): bus name
+// org.mpris.MediaPlayer2.homebar.<player>, path /org/mpris/MediaPlayer2, plus the
+// interface io.github.alexschmitz222.MediaDeck1 with DeviceName (s) and Remote (b).
 
 export const BUS_PREFIX = 'org.mpris.MediaPlayer2.homebar.';
 export const NO_TRACK = '/org/mpris/MediaPlayer2/TrackList/NoTrack';
@@ -17,7 +17,7 @@ export const FEATURES = {PAUSE: 1, SEEK: 2, VOLUME_SET: 4, PREVIOUS_TRACK: 16, N
 
 const has = (state, bit) => ((state?.attributes?.supported_features ?? 0) & bit) !== 0;
 
-/** media_player.wohn_zimmer → org.mpris.MediaPlayer2.homebar.wohn_zimmer (gültiger D-Bus-Name). */
+/** media_player.wohn_zimmer → org.mpris.MediaPlayer2.homebar.wohn_zimmer (valid D-Bus name). */
 export function busName(entityId) {
     let part = entityId.split('.').slice(1).join('_').replace(/[^A-Za-z0-9_]/g, '_') || 'player';
     if (/^[0-9]/.test(part))
@@ -25,7 +25,7 @@ export function busName(entityId) {
     return BUS_PREFIX + part;
 }
 
-/** Nur Player mit etwas zum Anzeigen (spielt oder pausiert) – nicht alle Lautsprecher im Haus. */
+/** Only players with something to show (playing or paused) – not every speaker in the house. */
 export const shouldExport = state => ['playing', 'paused', 'buffering'].includes(state?.state);
 
 export function playbackStatus(state) {
@@ -40,7 +40,7 @@ export function playbackStatus(state) {
     }
 }
 
-/** Stabile Track-ID aus dem Inhalt (gültiger Objektpfad). */
+/** Stable track ID from the content (valid object path). */
 export function trackId(state) {
     const a = state?.attributes ?? {};
     const key = a.media_content_id ?? [a.media_title, a.media_artist, a.media_album_name].join('|');
@@ -53,8 +53,8 @@ export function trackId(state) {
 }
 
 /**
- * Metadata als einfache Werte; die Typen (o, s, as, x) setzt der Adapter.
- * artUrl: lokale Datei-URI des Covers oder null.
+ * Metadata as plain values; the adapter sets the types (o, s, as, x).
+ * artUrl: local file URI of the cover or null.
  */
 export function metadata(state, artUrl = null) {
     const a = state?.attributes ?? {};
@@ -72,7 +72,7 @@ export function metadata(state, artUrl = null) {
     return m;
 }
 
-/** Position in µs; beim Abspielen seit media_position_updated_at weitergerechnet. */
+/** Position in µs; while playing, extrapolated from media_position_updated_at. */
 export function position(state, nowMs) {
     const a = state?.attributes ?? {};
     if (typeof a.media_position !== 'number')
@@ -86,7 +86,7 @@ export function position(state, nowMs) {
     return Math.round(seconds * 1e6);
 }
 
-/** Alle Eigenschaften von org.mpris.MediaPlayer2.Player außer Position (die wird live abgefragt). */
+/** All properties of org.mpris.MediaPlayer2.Player except Position (queried live). */
 export function playerProperties(state, artUrl = null) {
     const unavailable = !state || state.state === 'unavailable';
     return {
@@ -105,13 +105,13 @@ export function playerProperties(state, artUrl = null) {
     };
 }
 
-/** Eigenschaften der Zusatz-Schnittstelle für media-deck. */
+/** Properties of the extra interface for media-deck. */
 export const deckProperties = deviceName => ({DeviceName: deviceName, Remote: true});
 
 /**
- * Anzeigenamen eines Players: Identity = Name des Players (Titel in GNOMEs Medienanzeige),
- * DeviceName = Raum; teilen sich mehrere Player den Raum, mit Player-Name, damit sie
- * unterscheidbar bleiben. Ohne Raum: der Player-Name.
+ * Display names of a player: Identity = player name (title in GNOME's media widget),
+ * DeviceName = room; if several players share the room, with the player name so they
+ * can be told apart. Without a room: the player name.
  */
 export function playerNames({playerName, roomName = null, playersInRoom = 1}) {
     let deviceName = playerName;
@@ -120,17 +120,17 @@ export function playerNames({playerName, roomName = null, playersInRoom = 1}) {
     return {identity: `${playerName} (Home Bar)`, deviceName};
 }
 
-/** Ab dieser Abweichung (µs) gilt eine Positionsänderung als Sprung (Signal Seeked). */
+/** From this deviation (µs) on, a position change counts as a jump (Seeked signal). */
 export const SEEK_THRESHOLD_US = 2e6;
 
-/** Namen der Eigenschaften, die sich geändert haben. */
+/** Names of the properties that changed. */
 export function changedKeys(before, after) {
     return Object.keys(after).filter(k => JSON.stringify(before?.[k]) !== JSON.stringify(after[k]));
 }
 
 /**
- * MPRIS-Befehl → Home-Assistant-Dienst {domain, service, data} oder null (nicht unterstützt).
- * args: Befehlsargumente (Seek: Versatz in µs, SetPosition: [trackId, Position in µs]).
+ * MPRIS command → Home Assistant service {domain, service, data} or null (unsupported).
+ * args: command arguments (Seek: offset in µs, SetPosition: [trackId, position in µs]).
  */
 export function commandToService(method, args, state, nowMs) {
     const media = (service, data = {}) => ({domain: 'media_player', service, data});
@@ -157,7 +157,7 @@ export function commandToService(method, args, state, nowMs) {
         const [id, us] = args;
         const duration = state?.attributes?.media_duration ?? 0;
         if (id !== trackId(state) || us < 0 || (duration && us / 1e6 > duration))
-            return null; // laut MPRIS-Spezifikation ignorieren
+            return null; // ignore, as the MPRIS specification says
         return media('media_seek', {seek_position: us / 1e6});
     }
     default:
@@ -166,10 +166,10 @@ export function commandToService(method, args, state, nowMs) {
 }
 
 /**
- * Hält die angemeldeten Player mit den Home-Assistant-Zuständen im Gleichstand.
+ * Keeps the exported players in sync with the Home Assistant states.
  * server: {add(id, busName, props), update(id, changes), seeked(id, µs), remove(id)} –
- * props/changes je Schnittstelle: {root, player, deck}. names(id) → {identity, deviceName}
- * (siehe playerNames), artUrl(state) → URI|null.
+ * props/changes per interface: {root, player, deck}. names(id) → {identity, deviceName}
+ * (see playerNames), artUrl(state) → URI|null.
  */
 export class MprisSync {
     constructor({server, names, artUrl = () => null, now = () => Date.now()}) {
@@ -178,7 +178,7 @@ export class MprisSync {
         this._artUrl = artUrl;
         this._now = now;
         this._exported = new Map(); // id → {root, player, deck}
-        this._states = new Map();   // id → letzter State (für Sprünge der Position)
+        this._states = new Map();   // id → last state (for position jumps)
     }
 
     get exportedIds() {
@@ -194,7 +194,7 @@ export class MprisSync {
         };
     }
 
-    /** Position gesprungen (Spulen, neuer Titel)? Dann Seeked senden – Clients rechnen sonst falsch weiter. */
+    /** Position jumped (seeking, new track)? Then emit Seeked – clients would extrapolate wrongly otherwise. */
     _checkSeek(id, before, state) {
         if (!before)
             return;

@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Was nach der Token-Abfrage passiert. Bei Anmeldung per Fingerabdruck (oder
-// Auto-Login) ist der Schlüsselbund nach dem Start der Shell noch gesperrt –
-// dann nicht aufgeben, sondern warten, bis er entsperrt ist. Desktop-neutral.
+// What happens after looking up the token. With fingerprint login (or auto-login)
+// the keyring is still locked when the shell starts – then do not give up, but wait
+// until it is unlocked. Desktop-neutral.
 
 import {_, N_, format} from './i18n.js';
 
 export const KEYRING_LOCKED = N_('Keyring locked – Home Bar connects as soon as it is unlocked');
 export const NO_TOKEN = N_('No token – please enter one in the preferences');
 
-/** Gesperrt: anfangs jede Sekunde nachsehen (Entsperren soll sofort wirken), später seltener. */
+/** Locked: check every second at first (unlocking should take effect at once), later less often. */
 export const lockedRetryMs = attempt => (attempt < 120 ? 1000 : 5000);
 
 /**
  * {token, locked, error, attempt} → {connect: true} | {status, retryMs}
- * Ohne Token wird trotzdem selten nachgesehen, falls „gesperrt“ nicht erkennbar war;
- * ein neu gespeicherter Token löst ohnehin sofort einen Neustart aus (token-serial).
+ * Without a token we still check now and then, in case “locked” was not detectable;
+ * a newly saved token restarts everything anyway (token-serial).
  */
 export function tokenDecision({token, locked = false, error = null, attempt = 0}) {
     if (token)

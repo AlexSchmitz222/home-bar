@@ -1,41 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <schemalist>
   <schema id="org.gnome.shell.extensions.home-bar" path="/org/gnome/shell/extensions/home-bar/">
     <key name="language" type="s">
       <default>''</default>
-      <summary>Sprache der Extension ('' = Systemsprache, sonst z. B. 'en' oder 'de')</summary>
+      <summary>Language of the extension ('' = system language, otherwise e.g. 'en' or 'de')</summary>
     </key>
     <key name="server-url" type="s">
       <default>'http://homeassistant.local:8123'</default>
-      <summary>Home-Assistant-URL</summary>
+      <summary>Home Assistant URL</summary>
     </key>
     <key name="favorite-entities" type="as">
       <default>[]</default>
-      <summary>Entitäten, die im Menü unter „Geräte“ erscheinen</summary>
+      <summary>Entities shown in the menu under “Devices”</summary>
     </key>
     <key name="hidden-areas" type="as">
       <default>[]</default>
-      <summary>Home-Assistant-Bereiche (area_id), die im Menü ausgeblendet sind</summary>
+      <summary>Home Assistant areas (area_id) hidden in the menu</summary>
     </key>
     <key name="quick-room" type="s">
       <default>''</default>
-      <summary>Raum (area_id) mit Schalter in den Schnelleinstellungen; leer = kein Schalter</summary>
+      <summary>Room (area_id) with a Quick Settings toggle; empty = no toggle</summary>
     </key>
     <key name="search-target" type="s">
       <default>''</default>
-      <summary>Player (entity_id), auf dem Suchergebnisse spielen; leer = automatisch (spielender Player)</summary>
+      <summary>Player (entity_id) that plays search results; empty = automatic (the playing player)</summary>
     </key>
     <key name="mpris-export" type="b">
       <default>true</default>
-      <summary>Spielende Music-Assistant-Player als MPRIS-Player anmelden (Medienanzeige, media-deck, Medientasten)</summary>
+      <summary>Export playing Music Assistant players over MPRIS (media widget, media-deck, media keys)</summary>
     </key>
     <key name="search-limit" type="i">
       <default>5</default>
-      <summary>Treffer pro Medientyp bei der Suche</summary>
+      <summary>Search results per media type</summary>
     </key>
     <key name="token-serial" type="i">
       <default>0</default>
-      <summary>Wird erhöht, wenn der Token im Schlüsselbund geändert wurde (löst Neuverbindung aus)</summary>
+      <summary>Raised when the token in the keyring changed (triggers a reconnect)</summary>
     </key>
   </schema>
 </schemalist>

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Gesamtstand aus Home Assistant laden (States, Registries, Music-Assistant-Eintrag).
-// Registry-Befehle (config/*) brauchen einen Admin-Token; fehlen die Rechte, läuft
-// der Rest weiter und warnings erklärt, was fehlt. Desktop-neutral.
+// Load the complete state from Home Assistant (states, registries, Music Assistant
+// entry). Registry commands (config/*) need an admin token; without the rights the
+// rest still loads and warnings explains what is missing. Desktop-neutral.
 import {describeError} from './errors.js';
 import {_, format, ngettext} from './i18n.js';
 
-/** ha: HAConnection (oder etwas mit denselben get*-Methoden). */
+/** ha: HAConnection (or anything with the same get* methods). */
 export async function loadSnapshot(ha) {
     const warnings = [];
     const soft = (promise, what) => promise.catch(e => {
@@ -23,7 +23,7 @@ export async function loadSnapshot(ha) {
     return {states, entityRegistry, deviceRegistry, areas, maEntries, warnings};
 }
 
-/** Kurztext für die Statuszeile der Einstellungen. */
+/** Short text for the status line in the preferences. */
 export function snapshotSummary({states, areas}, maAvailable, maPlayers) {
     const parts = [format(ngettext('Connected, %d entity', 'Connected, %d entities', states.length), states.length)];
     if (areas.length)
