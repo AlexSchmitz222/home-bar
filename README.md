@@ -29,7 +29,7 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
 Aus der Release-ZIP (ohne Repo-Checkout):
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v8.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v9.shell-extension.zip
 ```
 
 Oder aus dem Repo (testet, packt und installiert):

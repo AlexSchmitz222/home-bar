@@ -449,12 +449,17 @@ class HomeBarIndicator extends PanelMenu.Button {
         // Zielplayer: Auswahl wird gemerkt (search-target), leer = automatisch
         this._targetItem = new PopupMenu.PopupSubMenuMenuItem('', true);
         this._targetItem.icon.icon_name = 'audio-speakers-symbolic';
+        // Vorher füllen: ein leeres Untermenü lässt sich nicht aufklappen (PopupSubMenu.open
+        // bricht bei isEmpty() ab). Beim Aufklappen nur auffrischen.
         this._targetItem.menu.connect('open-state-changed', (_m, open) => {
             if (open)
                 this._fillTargets();
         });
         this.menu.addMenuItem(this._targetItem);
-        this._targetSettingId = this._settings.connect('changed::search-target', () => this._updateSearchHint());
+        this._targetSettingId = this._settings.connect('changed::search-target', () => {
+            this._fillTargets();
+            this._updateSearchHint();
+        });
 
         this._results = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._results);
@@ -469,8 +474,10 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._searchTitle.visible = visible;
         this._searchItem.visible = visible;
         this._targetItem.visible = visible && this._ma.playerIds.size > 0;
-        if (visible)
+        if (visible) {
+            this._fillTargets();
             this._updateSearchHint();
+        }
     }
 
     _target() {
