@@ -20,8 +20,14 @@ UUID="$(meta uuid)"
 VERSION="$(meta version)"
 ZIP="dist/$UUID.shell-extension.zip"
 
+translations() {
+    python3 tools/i18n.py compile >/dev/null   # po/*.po → extension/locale/<sprache>/LC_MESSAGES/*.mo
+}
+
 run_tests() {
     echo "→ Tests"
+    python3 tools/i18n.py check               # jede Übersetzung vollständig?
+    translations
     glib-compile-schemas extension/schemas
     node --test tests/
     GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=extension/schemas gjs -m tests/prefs_smoke.js
@@ -31,11 +37,12 @@ pack() {
     echo "→ Packen ($UUID v$VERSION)"
     mkdir -p dist
     glib-compile-schemas extension/schemas
+    translations
     gnome-extensions pack extension --force --out-dir=dist \
-        --extra-source=lib --extra-source=ui
+        --extra-source=lib --extra-source=ui --extra-source=locale
     # Kontrolle: alle Module drin, keine Entwicklungsreste
     local missing=0
-    for f in $(cd extension && find lib ui -name '*.js'); do
+    for f in $(cd extension && find lib ui locale -name '*.js' -o -name '*.mo'); do
         unzip -l "$ZIP" "$f" >/dev/null || { echo "  fehlt im ZIP: $f" >&2; missing=1; }
     done
     [[ $missing == 0 ]] || exit 1

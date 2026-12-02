@@ -1,4 +1,5 @@
 extension/schemas/gschemas.compiled
+extension/locale/
 dist/
 *.zip
 !releases/*.zip

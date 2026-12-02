@@ -14,6 +14,7 @@ import * as entities from '../lib/core/entities.js';
 import * as areas from '../lib/core/areas.js';
 import {schedule} from '../lib/platform/glib.js';
 import {switchItem, syncSwitch} from './switchItem.js';
+import {_} from '../lib/core/i18n.js';
 
 const ICON = 'display-brightness-symbolic';
 
@@ -79,13 +80,13 @@ class RoomToggle extends QuickMenuToggle {
 
         if (room.players.length) {
             if (this._lightItems.size)
-                this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Lautstärke'));
+                this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(_('Volume')));
             for (const id of room.players)
                 this._addPlayer(id, room.players.length > 1);
         }
 
         if (room.scenes.length) {
-            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Szenen'));
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(_('Scenes')));
             for (const id of room.scenes) {
                 const item = new PopupMenu.PopupImageMenuItem(
                     entities.friendlyName(states.get(id), id), 'starred-symbolic');
@@ -96,7 +97,7 @@ class RoomToggle extends QuickMenuToggle {
         }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction('Home-Bar-Einstellungen', () => this._openPreferences());
+        this.menu.addAction(_('Home Bar Preferences'), () => this._openPreferences());
 
         this._sync();
         for (const id of this._players.keys())
@@ -146,7 +147,7 @@ class RoomToggle extends QuickMenuToggle {
             child: new St.Icon({icon_name: 'media-playback-start-symbolic', style_class: 'popup-menu-icon'}),
             style_class: 'button home-bar-mini',
             can_focus: true,
-            accessible_name: 'Abspielen/Pause',
+            accessible_name: _('Play/Pause'),
             y_align: Clutter.ActorAlign.CENTER,
         });
         playBtn.connect('clicked', () => this._call(this._ma.playPause(id)));

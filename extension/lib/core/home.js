@@ -4,19 +4,20 @@
 // Registry-Befehle (config/*) brauchen einen Admin-Token; fehlen die Rechte, läuft
 // der Rest weiter und warnings erklärt, was fehlt. Desktop-neutral.
 import {describeError} from './errors.js';
+import {_, format, ngettext} from './i18n.js';
 
 /** ha: HAConnection (oder etwas mit denselben get*-Methoden). */
 export async function loadSnapshot(ha) {
     const warnings = [];
     const soft = (promise, what) => promise.catch(e => {
-        warnings.push(`${what} nicht ladbar: ${describeError(e)}`);
+        warnings.push(format(_('%s could not be loaded: %s'), what, describeError(e)));
         return [];
     });
     const [states, entityRegistry, deviceRegistry, areas, maEntries] = await Promise.all([
         ha.getStates(),
-        soft(ha.getEntityRegistry(), 'Entitäten-Registry'),
-        soft(ha.getDeviceRegistry(), 'Geräte-Registry'),
-        soft(ha.getAreaRegistry(), 'Räume'),
+        soft(ha.getEntityRegistry(), _('Entity registry')),
+        soft(ha.getDeviceRegistry(), _('Device registry')),
+        soft(ha.getAreaRegistry(), _('Areas')),
         ha.getConfigEntries('music_assistant').catch(() => []),
     ]);
     return {states, entityRegistry, deviceRegistry, areas, maEntries, warnings};
@@ -24,9 +25,11 @@ export async function loadSnapshot(ha) {
 
 /** Kurztext für die Statuszeile der Einstellungen. */
 export function snapshotSummary({states, areas}, maAvailable, maPlayers) {
-    const parts = [`Verbunden, ${states.length} Entitäten`];
+    const parts = [format(ngettext('Connected, %d entity', 'Connected, %d entities', states.length), states.length)];
     if (areas.length)
-        parts.push(`${areas.length} Räume`);
-    parts.push(maAvailable ? `${maPlayers} Music-Assistant-Player` : 'ohne Music Assistant');
+        parts.push(format(ngettext('%d area', '%d areas', areas.length), areas.length));
+    parts.push(maAvailable
+        ? format(ngettext('%d Music Assistant player', '%d Music Assistant players', maPlayers), maPlayers)
+        : _('without Music Assistant'));
     return parts.join(', ');
 }

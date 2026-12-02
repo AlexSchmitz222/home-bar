@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.home-bar" path="/org/gnome/shell/extensions/home-bar/">
+    <key name="language" type="s">
+      <default>''</default>
+      <summary>Sprache der Extension ('' = Systemsprache, sonst z. B. 'en' oder 'de')</summary>
+    </key>
     <key name="server-url" type="s">
       <default>'http://homeassistant.local:8123'</default>
       <summary>Home-Assistant-URL</summary>

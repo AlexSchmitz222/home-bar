@@ -12,6 +12,7 @@
 //   schedule(ms, fn) → cancel()
 import {Emitter} from './emitter.js';
 import {describeError} from './errors.js';
+import {_, format} from './i18n.js';
 
 export const REQUEST_TIMEOUT_MS = 30_000;
 export const RECONNECT_DELAYS_S = [5, 10, 30, 60];
@@ -80,7 +81,7 @@ export class HAConnection extends Emitter {
         const url = websocketUrl(this._baseUrl);
         if (!url) {
             this._stopped = true;
-            this.emit('error', `Ungültige URL „${this._baseUrl}“ – Beispiel: http://homeassistant.local:8123`);
+            this.emit('error', format(_('Invalid URL “%s” – example: http://homeassistant.local:8123'), this._baseUrl));
             return;
         }
         const socket = this._openSocket(url, {
@@ -126,13 +127,13 @@ export class HAConnection extends Emitter {
             this._attempt = 0;
             this.haVersion = msg.ha_version ?? null;
             this.request({type: 'subscribe_events', event_type: 'state_changed'})
-                .catch(e => this.emit('error', `Abo fehlgeschlagen: ${describeError(e)}`));
+                .catch(e => this.emit('error', format(_('Subscription failed: %s'), describeError(e))));
             this.emit('ready', this.haVersion);
             break;
         case 'auth_invalid':
             this._stopped = true; // kein Reconnect-Loop mit falschem Token
             this.emit('auth-invalid');
-            this.emit('error', 'Token ungültig – bitte in den Einstellungen neu eintragen');
+            this.emit('error', _('Invalid token – please enter a new one in the preferences'));
             this.stop();
             break;
         case 'result': {
@@ -144,7 +145,7 @@ export class HAConnection extends Emitter {
             if (msg.success)
                 p.resolve(msg.result);
             else
-                p.reject(new Error(msg.error?.message ?? 'Unbekannter Fehler von Home Assistant'));
+                p.reject(new Error(msg.error?.message ?? _('Unknown error from Home Assistant')));
             break;
         }
         case 'event':
@@ -176,7 +177,9 @@ export class HAConnection extends Emitter {
             return;
         const delay = RECONNECT_DELAYS_S[Math.min(this._attempt, RECONNECT_DELAYS_S.length - 1)];
         this._attempt++;
-        this.emit('error', `${describeError(reason)} – neuer Versuch in ${delay} s`);
+        // Zweites Argument: derselbe Text ohne Wiederholungshinweis (für connectOnce)
+        const text = describeError(reason);
+        this.emit('error', format(_('%s – retrying in %d s'), text, delay), text);
         this._cancelReconnect = this._schedule(delay * 1000, () => {
             this._cancelReconnect = null;
             if (!this._stopped)
@@ -186,12 +189,12 @@ export class HAConnection extends Emitter {
 
     request(payload, timeoutMs = REQUEST_TIMEOUT_MS) {
         if (!this._socket || !this.ready)
-            return Promise.reject(new Error('Nicht verbunden'));
+            return Promise.reject(new Error(_('Not connected')));
         const id = this._nextId++;
         return new Promise((resolve, reject) => {
             const cancelTimeout = this._schedule(timeoutMs, () => {
                 if (this._pending.delete(id))
-                    reject(new Error('Zeitüberschreitung – Home Assistant antwortet nicht'));
+                    reject(new Error(_('Timeout – Home Assistant is not responding')));
             });
             this._pending.set(id, {resolve, reject, cancelTimeout});
             this._send({...payload, id});
@@ -253,11 +256,11 @@ export function connectOnce(conn, schedule, timeoutMs = 10_000) {
             }
         };
         ids.push(conn.on('ready', () => finish(true)));
-        // Fehlertexte enthalten ggf. „– neuer Versuch in …“; das passt hier nicht
-        ids.push(conn.on('error', text => finish(false, text.replace(/ – neuer Versuch in \d+ s$/, ''))));
+        // Ohne „– neuer Versuch in …“: hier wird nicht wiederholt
+        ids.push(conn.on('error', (text, plain) => finish(false, plain ?? text)));
         cancelTimeout = schedule(timeoutMs, () => {
             cancelTimeout = null;
-            finish(false, 'Zeitüberschreitung – Home Assistant antwortet nicht');
+            finish(false, _('Timeout – Home Assistant is not responding'));
         });
         conn.start();
     });

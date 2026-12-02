@@ -1,0 +1,532 @@
+# German translation of Home Bar.
+# This file is distributed under the same license as the home-bar package.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: extension/extension.js:71
+msgid "Waiting for keyring …"
+msgstr "Warte auf Schlüsselbund …"
+
+#: extension/extension.js:103 extension/ui/indicator.js:47
+msgid "Connecting …"
+msgstr "Verbinde …"
+
+#: extension/extension.js:125
+msgid "Connection lost …"
+msgstr "Verbindung getrennt …"
+
+#: extension/extension.js:145
+msgid "Loading data …"
+msgstr "Lade Daten …"
+
+#: extension/extension.js:169
+#, c-format
+msgid "Loading failed: %s"
+msgstr "Fehler beim Laden: %s"
+
+#: extension/lib/core/areas.js:81
+msgid "Light unreachable"
+msgstr "Licht nicht erreichbar"
+
+#: extension/lib/core/areas.js:83
+msgid "Light off"
+msgstr "Licht aus"
+
+#: extension/lib/core/areas.js:85
+msgid "Light on"
+msgstr "Licht an"
+
+#: extension/lib/core/areas.js:85
+msgid "All lights on"
+msgstr "alle Lichter an"
+
+#: extension/lib/core/areas.js:87
+#, c-format
+msgid "%d of %d lights on"
+msgstr "%d von %d Lichtern an"
+
+#: extension/lib/core/areas.js:100
+#, c-format
+msgid "%d light"
+msgid_plural "%d lights"
+msgstr[0] "%d Licht"
+msgstr[1] "%d Lichter"
+
+#: extension/lib/core/areas.js:102
+#, c-format
+msgid "%d player"
+msgid_plural "%d players"
+msgstr[0] "%d Player"
+msgstr[1] "%d Player"
+
+#: extension/lib/core/areas.js:103
+msgid "No lights or players"
+msgstr "keine Lichter oder Player"
+
+#: extension/lib/core/areas.js:112
+msgid "No lights"
+msgstr "keine Lichter"
+
+#. Translators: state of a device
+#: extension/lib/core/entities.js:27
+msgid "on"
+msgstr "an"
+
+#. Translators: state of a device
+#: extension/lib/core/entities.js:29
+msgid "off"
+msgstr "aus"
+
+#: extension/lib/core/entities.js:30
+msgid "playing"
+msgstr "spielt"
+
+#: extension/lib/core/entities.js:31
+msgid "paused"
+msgstr "pausiert"
+
+#: extension/lib/core/entities.js:32
+msgid "ready"
+msgstr "bereit"
+
+#: extension/lib/core/entities.js:33
+msgid "standby"
+msgstr "Standby"
+
+#: extension/lib/core/entities.js:34
+msgid "loading"
+msgstr "lädt"
+
+#: extension/lib/core/entities.js:35
+msgid "unavailable"
+msgstr "nicht erreichbar"
+
+#: extension/lib/core/entities.js:36
+msgid "unknown"
+msgstr "unbekannt"
+
+#: extension/lib/core/entities.js:126
+msgid "Automatic (playing player)"
+msgstr "Automatisch (spielender Player)"
+
+#: extension/lib/core/entities.js:133
+msgid "Play on: no player"
+msgstr "Abspielen auf: kein Player"
+
+#: extension/lib/core/entities.js:135
+#, c-format
+msgid "Play on: %s"
+msgstr "Abspielen auf: %s"
+
+#: extension/lib/core/entities.js:136
+#, c-format
+msgid "Play on: automatic (%s)"
+msgstr "Abspielen auf: automatisch (%s)"
+
+#: extension/lib/core/errors.js:10
+msgid "Response from Home Assistant too large"
+msgstr "Antwort von Home Assistant zu groß"
+
+#: extension/lib/core/errors.js:12
+msgid "Server name not found – is the URL correct? (.local names need mDNS/Avahi)"
+msgstr "Servername nicht gefunden – stimmt die URL? (.local-Namen brauchen mDNS/Avahi)"
+
+#: extension/lib/core/errors.js:14
+msgid "Home Assistant not reachable – is the server running, is the port correct?"
+msgstr "Home Assistant nicht erreichbar – läuft der Server, stimmt der Port?"
+
+#: extension/lib/core/errors.js:16
+msgid "Network unreachable"
+msgstr "Netzwerk nicht erreichbar"
+
+#: extension/lib/core/errors.js:18 extension/lib/core/haConnection.js:197 extension/lib/core/haConnection.js:263
+msgid "Timeout – Home Assistant is not responding"
+msgstr "Zeitüberschreitung – Home Assistant antwortet nicht"
+
+#: extension/lib/core/errors.js:20
+msgid "TLS certificate not accepted"
+msgstr "TLS-Zertifikat wird nicht akzeptiert"
+
+#: extension/lib/core/errors.js:22
+msgid "Server does not accept a WebSocket connection – is this the Home Assistant URL (behind a reverse proxy: forward WebSockets)?"
+msgstr "Server nimmt keine WebSocket-Verbindung an – ist das die Home-Assistant-URL (bei Reverse-Proxy: WebSockets weiterleiten)?"
+
+#: extension/lib/core/errors.js:24
+msgid "Connection lost"
+msgstr "Verbindung getrennt"
+
+#: extension/lib/core/haConnection.js:84
+#, c-format
+msgid "Invalid URL “%s” – example: http://homeassistant.local:8123"
+msgstr "Ungültige URL „%s“ – Beispiel: http://homeassistant.local:8123"
+
+#: extension/lib/core/haConnection.js:130
+#, c-format
+msgid "Subscription failed: %s"
+msgstr "Abo fehlgeschlagen: %s"
+
+#: extension/lib/core/haConnection.js:136
+msgid "Invalid token – please enter a new one in the preferences"
+msgstr "Token ungültig – bitte in den Einstellungen neu eintragen"
+
+#: extension/lib/core/haConnection.js:148
+msgid "Unknown error from Home Assistant"
+msgstr "Unbekannter Fehler von Home Assistant"
+
+#: extension/lib/core/haConnection.js:182
+#, c-format
+msgid "%s – retrying in %d s"
+msgstr "%s – neuer Versuch in %d s"
+
+#: extension/lib/core/haConnection.js:192
+msgid "Not connected"
+msgstr "Nicht verbunden"
+
+#: extension/lib/core/home.js:13
+#, c-format
+msgid "%s could not be loaded: %s"
+msgstr "%s nicht ladbar: %s"
+
+#: extension/lib/core/home.js:18
+msgid "Entity registry"
+msgstr "Entitäten-Registry"
+
+#: extension/lib/core/home.js:19
+msgid "Device registry"
+msgstr "Geräte-Registry"
+
+#: extension/lib/core/home.js:20
+msgid "Areas"
+msgstr "Räume"
+
+#: extension/lib/core/home.js:28
+#, c-format
+msgid "Connected, %d entity"
+msgid_plural "Connected, %d entities"
+msgstr[0] "Verbunden, %d Entität"
+msgstr[1] "Verbunden, %d Entitäten"
+
+#: extension/lib/core/home.js:30
+#, c-format
+msgid "%d area"
+msgid_plural "%d areas"
+msgstr[0] "%d Raum"
+msgstr[1] "%d Räume"
+
+#: extension/lib/core/home.js:32
+#, c-format
+msgid "%d Music Assistant player"
+msgid_plural "%d Music Assistant players"
+msgstr[0] "%d Music-Assistant-Player"
+msgstr[1] "%d Music-Assistant-Player"
+
+#: extension/lib/core/home.js:33
+msgid "without Music Assistant"
+msgstr "ohne Music Assistant"
+
+#: extension/lib/core/keyring.js:9
+msgid "Keyring locked – Home Bar connects as soon as it is unlocked"
+msgstr "Schlüsselbund gesperrt – Home Bar verbindet sich, sobald er entsperrt ist"
+
+#: extension/lib/core/keyring.js:10
+msgid "No token – please enter one in the preferences"
+msgstr "Kein Token – bitte in den Einstellungen eintragen"
+
+#: extension/lib/core/keyring.js:26
+#, c-format
+msgid "Keyring not readable: %s"
+msgstr "Schlüsselbund nicht lesbar: %s"
+
+#: extension/lib/core/musicAssistant.js:20
+msgid "Music Assistant is not set up in Home Assistant (Settings → Devices & services → add the “Music Assistant” integration)"
+msgstr "Music Assistant ist in Home Assistant nicht eingerichtet (Einstellungen → Geräte & Dienste → Integration „Music Assistant“ hinzufügen)"
+
+#: extension/lib/core/musicAssistant.js:22
+msgid "Music Assistant not set up in Home Assistant"
+msgstr "Music Assistant in Home Assistant nicht eingerichtet"
+
+#: extension/lib/prefsUi.js:53
+msgid "Search …"
+msgstr "Suchen …"
+
+#: extension/lib/prefsUi.js:129
+msgid "No token saved"
+msgstr "Kein Token gespeichert"
+
+#: extension/lib/prefsUi.js:144
+msgid "Connection"
+msgstr "Verbindung"
+
+#: extension/lib/prefsUi.js:147
+msgid "Status"
+msgstr "Status"
+
+#: extension/lib/prefsUi.js:147
+msgid "Not checked yet"
+msgstr "Noch nicht geprüft"
+
+#: extension/lib/prefsUi.js:155
+msgid "Checking …"
+msgstr "Prüfe …"
+
+#: extension/lib/prefsUi.js:163
+msgid "Test connection"
+msgstr "Verbindung testen"
+
+#: extension/lib/prefsUi.js:171
+msgid "Music Assistant runs through the Home Assistant integration – one token is enough. Create a token: Home Assistant → Profile → Security → Long-lived access tokens."
+msgstr "Music Assistant läuft über die Home-Assistant-Integration – ein Token reicht. Token erstellen: Home Assistant → Profil → Sicherheit → Langlebige Zugriffstoken."
+
+#: extension/lib/prefsUi.js:176
+msgid "Server URL"
+msgstr "Server-URL"
+
+#: extension/lib/prefsUi.js:181
+msgid "Invalid URL – example: http://homeassistant.local:8123"
+msgstr "Ungültige URL – Beispiel: http://homeassistant.local:8123"
+
+#: extension/lib/prefsUi.js:190
+msgid "Access token (saved)"
+msgstr "Zugriffstoken (gespeichert)"
+
+#: extension/lib/prefsUi.js:190
+msgid "Access token"
+msgstr "Zugriffstoken"
+
+#: extension/lib/prefsUi.js:201
+msgid "Token saved in the keyring"
+msgstr "Token im Schlüsselbund gespeichert"
+
+#: extension/lib/prefsUi.js:204
+#, c-format
+msgid "Saving failed: %s"
+msgstr "Speichern fehlgeschlagen: %s"
+
+#: extension/lib/prefsUi.js:209
+msgid "Remove token"
+msgstr "Token entfernen"
+
+#: extension/lib/prefsUi.js:214
+msgid "No token"
+msgstr "Kein Token"
+
+#: extension/lib/prefsUi.js:219 extension/lib/prefsUi.js:223
+msgid "Language"
+msgstr "Sprache"
+
+#: extension/lib/prefsUi.js:221
+msgid "System language"
+msgstr "Systemsprache"
+
+#: extension/lib/prefsUi.js:224
+msgid "Applies to the menu immediately and to this window when reopened"
+msgstr "Gilt sofort für das Menü und beim nächsten Öffnen für dieses Fenster"
+
+#: extension/lib/prefsUi.js:236
+msgid "Menu"
+msgstr "Menü"
+
+#: extension/lib/prefsUi.js:241 extension/ui/indicator.js:55
+msgid "Rooms"
+msgstr "Räume"
+
+#: extension/lib/prefsUi.js:242
+msgid "Rooms from Home Assistant with their lights and Music Assistant players. Rooms switched off do not appear in the menu."
+msgstr "Räume aus Home Assistant mit ihren Lichtern und Music-Assistant-Playern. Ausgeschaltete Räume erscheinen nicht im Menü."
+
+#: extension/lib/prefsUi.js:264
+msgid "No rooms loaded yet"
+msgstr "Noch keine Räume geladen"
+
+#: extension/lib/prefsUi.js:265
+msgid "Shown after the connection test"
+msgstr "Werden nach dem Verbindungstest angezeigt"
+
+#: extension/lib/prefsUi.js:267
+msgid "Load"
+msgstr "Laden"
+
+#: extension/lib/prefsUi.js:271
+#, c-format
+msgid "%d more room without lights or players"
+msgid_plural "%d more rooms without lights or players"
+msgstr[0] "%d weiterer Raum ohne Lichter oder Player"
+msgstr[1] "%d weitere Räume ohne Lichter oder Player"
+
+#: extension/lib/prefsUi.js:272
+msgid "Not shown in the menu"
+msgstr "Werden im Menü nicht angezeigt"
+
+#: extension/lib/prefsUi.js:281
+msgid "Quick Settings"
+msgstr "Schnelleinstellungen"
+
+#: extension/lib/prefsUi.js:282
+msgid "Toggle for one room in the system menu at the top right: a click switches the light, the arrow opens volume and scenes."
+msgstr "Schalter für einen Raum im Systemmenü oben rechts: Klick schaltet das Licht, der Pfeil öffnet Lautstärke und Szenen."
+
+#: extension/lib/prefsUi.js:288
+msgid "Off – no toggle"
+msgstr "Aus – kein Schalter"
+
+#: extension/lib/prefsUi.js:290
+msgid "Loading room …"
+msgstr "Raum wird geladen …"
+
+#: extension/lib/prefsUi.js:292
+msgid "Room"
+msgstr "Raum"
+
+#: extension/lib/prefsUi.js:292
+msgid "Choose room …"
+msgstr "Raum wählen …"
+
+#: extension/lib/prefsUi.js:297
+msgid "Remove toggle"
+msgstr "Schalter entfernen"
+
+#: extension/lib/prefsUi.js:306
+#, c-format
+msgid "Rooms could not be loaded: %s"
+msgstr "Räume nicht ladbar: %s"
+
+#: extension/lib/prefsUi.js:312
+msgid "No rooms with lights or players found"
+msgstr "Keine Räume mit Lichtern oder Playern gefunden"
+
+#: extension/lib/prefsUi.js:315
+msgid "Room for Quick Settings"
+msgstr "Raum für die Schnelleinstellungen"
+
+#: extension/lib/prefsUi.js:322 extension/ui/indicator.js:60
+msgid "Devices"
+msgstr "Geräte"
+
+#: extension/lib/prefsUi.js:323
+msgid "These entities appear in the panel menu – in this order."
+msgstr "Diese Entitäten erscheinen im Panel-Menü – in dieser Reihenfolge."
+
+#: extension/lib/prefsUi.js:336
+#, c-format
+msgid "%s · not loaded yet"
+msgstr "%s · noch nicht geladen"
+
+#: extension/lib/prefsUi.js:342
+msgid "Move up"
+msgstr "Nach oben"
+
+#: extension/lib/prefsUi.js:345
+msgid "Remove"
+msgstr "Entfernen"
+
+#: extension/lib/prefsUi.js:350
+msgid "Add device …"
+msgstr "Gerät hinzufügen …"
+
+#: extension/lib/prefsUi.js:356
+#, c-format
+msgid "Entities could not be loaded: %s"
+msgstr "Entitäten nicht ladbar: %s"
+
+#: extension/lib/prefsUi.js:360
+msgid "Add device"
+msgstr "Gerät hinzufügen"
+
+#: extension/lib/prefsUi.js:367
+msgid "Media controls"
+msgstr "Medienanzeige"
+
+#: extension/lib/prefsUi.js:370
+msgid "Show players in the media controls"
+msgstr "Player in der Medienanzeige zeigen"
+
+#: extension/lib/prefsUi.js:371
+msgid "Playing Music Assistant players appear in GNOME’s media controls, on the lock screen and in media-deck; the media keys control them as well."
+msgstr "Spielende Music-Assistant-Player erscheinen in GNOMEs Medienanzeige, auf dem Sperrbildschirm und in media-deck; die Medientasten steuern sie dann mit."
+
+#: extension/lib/prefsUi.js:376
+msgid "Music search"
+msgstr "Musiksuche"
+
+#: extension/lib/prefsUi.js:379
+msgid "Results per media type"
+msgstr "Treffer pro Medientyp"
+
+#: extension/ui/indicator.js:50
+msgid "Unlock keyring …"
+msgstr "Schlüsselbund entsperren …"
+
+#: extension/ui/indicator.js:64
+msgid "Music"
+msgstr "Musik"
+
+#: extension/ui/indicator.js:69
+msgid "Search"
+msgstr "Suche"
+
+#: extension/ui/indicator.js:166
+#, c-format
+msgid "Light %s"
+msgstr "Licht %s"
+
+#: extension/ui/indicator.js:237
+msgid "Choose favorites in the preferences"
+msgstr "Favoriten in den Einstellungen festlegen"
+
+#: extension/ui/indicator.js:287
+msgid "No Music Assistant players found"
+msgstr "Keine Music-Assistant-Player gefunden"
+
+#: extension/ui/indicator.js:339
+msgid "Previous"
+msgstr "Zurück"
+
+#: extension/ui/indicator.js:340 extension/ui/quickToggle.js:150
+msgid "Play/Pause"
+msgstr "Abspielen/Pause"
+
+#: extension/ui/indicator.js:341
+msgid "Next"
+msgstr "Weiter"
+
+#: extension/ui/indicator.js:356 extension/ui/quickToggle.js:83
+msgid "Volume"
+msgstr "Lautstärke"
+
+#: extension/ui/indicator.js:376
+msgid "Play together with"
+msgstr "Zusammen abspielen mit"
+
+#: extension/ui/indicator.js:441 extension/ui/indicator.js:507
+msgid "Music, radio, audiobooks, podcasts …"
+msgstr "Musik, Radio, Hörbücher, Podcasts …"
+
+#: extension/ui/indicator.js:506
+#, c-format
+msgid "Search & play on %s …"
+msgstr "Suchen & abspielen auf %s …"
+
+#: extension/ui/indicator.js:516
+msgid "Searching …"
+msgstr "Suche …"
+
+#: extension/ui/indicator.js:521
+msgid "Nothing found"
+msgstr "Nichts gefunden"
+
+#: extension/ui/indicator.js:548
+#, c-format
+msgid "Error: %s"
+msgstr "Fehler: %s"
+
+#: extension/ui/quickToggle.js:89
+msgid "Scenes"
+msgstr "Szenen"
+
+#: extension/ui/quickToggle.js:100
+msgid "Home Bar Preferences"
+msgstr "Home-Bar-Einstellungen"

@@ -17,10 +17,13 @@ import {HomeBarIndicator} from './ui/indicator.js';
 import {HomeBarQuickSettings} from './ui/quickToggle.js';
 import {Media} from './lib/media.js';
 import {friendlyName} from './lib/core/entities.js';
+import {_, format} from './lib/core/i18n.js';
+import {applyLanguage, resetLanguage} from './lib/platform/language.js';
 
 export default class HomeBarExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
+        applyLanguage(this, this._settings.get_string('language'));
         this._generation = 0;
         this._settingsIds = [
             this._settings.connect('changed::server-url', () => this._restart()),
@@ -29,6 +32,11 @@ export default class HomeBarExtension extends Extension {
             this._settings.connect('changed::hidden-areas', () => this._indicator?.renderAll()),
             this._settings.connect('changed::quick-room', () => this._renderQuickRoom()),
             this._settings.connect('changed::mpris-export', () => this._restart()),
+            // Alle Texte entstehen beim Aufbau – neu aufbauen übersetzt alles
+            this._settings.connect('changed::language', () => {
+                applyLanguage(this, this._settings.get_string('language'));
+                this._restart();
+            }),
         ];
         this._start();
     }
@@ -39,6 +47,7 @@ export default class HomeBarExtension extends Extension {
         this._settingsIds = null;
         this._stop();
         this._settings = null;
+        resetLanguage();
     }
 
     async _start() {
@@ -59,7 +68,7 @@ export default class HomeBarExtension extends Extension {
             openPreferences: () => this.openPreferences(),
         });
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._quick);
-        this._indicator.setStatus('Warte auf Schlüsselbund …');
+        this._indicator.setStatus(_('Waiting for keyring …'));
         this._acquireToken(generation);
     }
 
@@ -91,7 +100,7 @@ export default class HomeBarExtension extends Extension {
             return;
         }
         this._ha.setToken(token);
-        this._indicator.setStatus('Verbinde …');
+        this._indicator.setStatus(_('Connecting …'));
 
         // Cover-Art und MPRIS-Export (Player in der Medienanzeige, media-deck, Medientasten)
         this._media = new Media({
@@ -113,7 +122,7 @@ export default class HomeBarExtension extends Extension {
             this._quick.toggle.updateState(data.entity_id);
             this._media?.update(data.entity_id);
         });
-        this._ha.on('disconnected', () => this._indicator.setStatus('Verbindung getrennt …'));
+        this._ha.on('disconnected', () => this._indicator.setStatus(_('Connection lost …')));
         this._ha.on('error', text => this._indicator.setStatus(text));
         this._ha.start();
     }
@@ -133,7 +142,7 @@ export default class HomeBarExtension extends Extension {
     }
 
     async _load(generation) {
-        this._indicator.setStatus('Lade Daten …');
+        this._indicator.setStatus(_('Loading data …'));
         try {
             const snap = await loadSnapshot(this._ha);
             if (generation !== this._generation)
@@ -157,7 +166,7 @@ export default class HomeBarExtension extends Extension {
             if (generation !== this._generation)
                 return;
             console.error('Home Bar: Laden fehlgeschlagen:', e);
-            this._indicator.setStatus(`Fehler beim Laden: ${describeError(e)}`);
+            this._indicator.setStatus(format(_('Loading failed: %s'), describeError(e)));
         }
     }
 

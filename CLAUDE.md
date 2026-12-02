@@ -13,12 +13,18 @@ Deshalb gilt für jede Änderung:
 
 - **Nichts abtippen:** Entitäten, Räume und Player werden aus Listen gewählt, nie als ID eingegeben.
 - **Einrichtung in unter einer Minute:** URL + Token, „Verbindung testen“ zeigt sofort, ob es klappt.
-- **Fehler verständlich anzeigen:** im Menü-Status und in der Statuszeile der Einstellungen, auf Deutsch.
+- **Fehler verständlich anzeigen:** im Menü-Status und in der Statuszeile der Einstellungen, in der gewählten Sprache.
 - **Wenige Klicks:** Häufiges (Licht, Play/Pause, Lautstärke) direkt im ersten Menü, nicht in Untermenüs.
 
 ## Konventionen
 
-- UI-Texte und Kommentare auf **Deutsch**, Code-Bezeichner auf Englisch.
+- **Mehrsprachig:** Sichtbare Texte stehen auf **Englisch** im Code, markiert mit `_()`, `N_()`
+  oder `ngettext()` aus `lib/core/i18n.js`, Platzhalter über `format('%s', …)`; die deutsche
+  Übersetzung liegt in `po/de.po`. Neue Texte: `python3 tools/i18n.py extract && python3 tools/i18n.py update`,
+  dann `po/de.po` ergänzen – `./build.sh test` scheitert bei fehlenden Übersetzungen.
+  Sprache wählbar (`language`: '' = System, sonst eigener `.mo`-Katalog über `lib/platform/language.js`).
+  Konstanten mit Text als `N_()` und erst beim Anzeigen `_()`, sonst greift die Sprachwahl nicht.
+- Kommentare auf **Deutsch**, Code-Bezeichner auf Englisch. Log-Ausgaben (`console.*`) bleiben unübersetzt.
 - Jede Datei beginnt mit `// SPDX-License-Identifier: GPL-2.0-or-later`.
 - `lib/prefsUi.js` darf **keine** `resource:///`-Importe haben, damit `tests/prefs_smoke.js` läuft.
 - `lib/core/` ist desktop-neutral: **keine** `gi://`- oder `resource://`-Importe. Entscheidungen,

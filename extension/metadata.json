@@ -2,8 +2,12 @@
   "uuid": "home-bar@alexschmitz222.github.io",
   "name": "Home Bar",
   "description": "Home Assistant und Music Assistant im GNOME-Panel: Geräte schalten, Lautsprecher steuern, Musik, Radio, Hörbücher und Podcasts suchen.",
-  "shell-version": ["49", "50"],
+  "shell-version": [
+    "49",
+    "50"
+  ],
   "settings-schema": "org.gnome.shell.extensions.home-bar",
   "url": "https://github.com/alexschmitz222/home-bar",
-  "version": 9
+  "version": 10,
+  "gettext-domain": "home-bar@alexschmitz222.github.io"
 }

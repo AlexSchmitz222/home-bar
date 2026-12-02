@@ -14,9 +14,11 @@ import * as entities from './core/entities.js';
 import * as areas from './core/areas.js';
 import {connectOnce, normalizeBaseUrl} from './core/haConnection.js';
 import {describeError} from './core/errors.js';
+import {_, format, ngettext} from './core/i18n.js';
 import {loadSnapshot, snapshotSummary} from './core/home.js';
 import {findEntryId, findPlayers} from './core/musicAssistant.js';
 import {createConnection, schedule} from './platform/glib.js';
+import {LANGUAGE_NAMES} from './platform/language.js';
 import {lookupToken, storeToken, clearToken} from './platform/secret.js';
 
 // ---------------------------------------------------------------- Helfer
@@ -48,7 +50,7 @@ function choose(parent, title, items, onPick) {
     view.add_top_bar(new Adw.HeaderBar());
 
     const search = new Gtk.SearchEntry({
-        placeholder_text: 'Suchen …',
+        placeholder_text: _('Search …'),
         margin_start: 12, margin_end: 12, margin_top: 6, margin_bottom: 6,
     });
     const list = new Gtk.ListBox({
@@ -106,7 +108,8 @@ function dynamicRows(page, group, settings, key, build) {
 
 // ---------------------------------------------------------------- Fenster
 
-export function buildPreferences(window, settings) {
+/** languages: wählbare Sprachcodes (lib/platform/language.js → availableLanguages), Quellsprache zuerst. */
+export function buildPreferences(window, settings, languages = ['en']) {
     window.search_enabled = false;
     const toast = title => window.add_toast?.(new Adw.Toast({title}));
 
@@ -123,7 +126,7 @@ export function buildPreferences(window, settings) {
     async function load() {
         const token = await lookupToken().catch(() => null);
         if (!token)
-            throw new Error('Kein Token gespeichert');
+            throw new Error(_('No token saved'));
         const snap = await fetchHome(settings.get_string('server-url'), token);
         const playerIds = new Set(findPlayers(snap.entityRegistry));
         states = new Map(snap.states.map(s => [s.entity_id, s]));
@@ -138,10 +141,10 @@ export function buildPreferences(window, settings) {
     }
 
     // ------------------------------------------------ Seite: Verbindung
-    const connPage = new Adw.PreferencesPage({title: 'Verbindung', icon_name: 'network-server-symbolic'});
+    const connPage = new Adw.PreferencesPage({title: _('Connection'), icon_name: 'network-server-symbolic'});
     window.add(connPage);
 
-    const status = new Adw.ActionRow({title: 'Status', subtitle: 'Noch nicht geprüft', subtitle_lines: 0});
+    const status = new Adw.ActionRow({title: _('Status'), subtitle: _('Not checked yet'), subtitle_lines: 0});
     const statusIcon = new Gtk.Image({icon_name: 'dialog-question-symbolic'});
     status.add_prefix(statusIcon);
     const setStatus = (ok, text) => {
@@ -149,7 +152,7 @@ export function buildPreferences(window, settings) {
         statusIcon.icon_name = ok ? 'emblem-ok-symbolic' : 'dialog-warning-symbolic';
     };
     const test = async () => {
-        status.subtitle = 'Prüfe …';
+        status.subtitle = _('Checking …');
         statusIcon.icon_name = 'content-loading-symbolic';
         try {
             setStatus(true, await load());
@@ -157,7 +160,7 @@ export function buildPreferences(window, settings) {
             setStatus(false, describeError(e));
         }
     };
-    status.add_suffix(iconButton('view-refresh-symbolic', 'Verbindung testen', test));
+    status.add_suffix(iconButton('view-refresh-symbolic', _('Test connection'), test));
 
     const statusGroup = new Adw.PreferencesGroup();
     statusGroup.add(status);
@@ -165,18 +168,17 @@ export function buildPreferences(window, settings) {
 
     const ha = new Adw.PreferencesGroup({
         title: 'Home Assistant',
-        description: 'Music Assistant läuft über die Home-Assistant-Integration – ein Token reicht. ' +
-            'Token erstellen: Home Assistant → Profil → Sicherheit → Langlebige Zugriffstoken.',
+        description: _('Music Assistant runs through the Home Assistant integration – one token is enough. Create a token: Home Assistant → Profile → Security → Long-lived access tokens.'),
     });
     connPage.add(ha);
 
     const url = new Adw.EntryRow({
-        title: 'Server-URL', text: settings.get_string('server-url'), show_apply_button: true,
+        title: _('Server URL'), text: settings.get_string('server-url'), show_apply_button: true,
     });
     url.connect('apply', () => {
         const normalized = normalizeBaseUrl(url.text);
         if (!normalized) {
-            setStatus(false, 'Ungültige URL – Beispiel: http://homeassistant.local:8123');
+            setStatus(false, _('Invalid URL – example: http://homeassistant.local:8123'));
             return;
         }
         url.text = normalized;
@@ -185,7 +187,7 @@ export function buildPreferences(window, settings) {
     });
     ha.add(url);
 
-    const tokenTitle = saved => saved ? 'Zugriffstoken (gespeichert)' : 'Zugriffstoken';
+    const tokenTitle = saved => saved ? _('Access token (saved)') : _('Access token');
     const token = new Adw.PasswordEntryRow({title: tokenTitle(false), show_apply_button: true});
     token.connect('apply', async () => {
         const value = token.text.trim();
@@ -196,32 +198,48 @@ export function buildPreferences(window, settings) {
             token.text = '';
             token.title = tokenTitle(true);
             settings.set_int('token-serial', settings.get_int('token-serial') + 1);
-            toast('Token im Schlüsselbund gespeichert');
+            toast(_('Token saved in the keyring'));
             test();
         } catch (e) {
-            toast(`Speichern fehlgeschlagen: ${e.message}`);
+            toast(format(_('Saving failed: %s'), e.message));
         }
     });
     ha.add(token);
 
-    const clear = new Adw.ButtonRow({title: 'Token entfernen', css_classes: ['destructive-action']});
+    const clear = new Adw.ButtonRow({title: _('Remove token'), css_classes: ['destructive-action']});
     clear.connect('activated', async () => {
         await clearToken().catch(() => {});
         token.title = tokenTitle(false);
         settings.set_int('token-serial', settings.get_int('token-serial') + 1);
-        setStatus(false, 'Kein Token');
+        setStatus(false, _('No token'));
     });
     ha.add(clear);
 
+    // Sprache: Systemsprache oder jede mitgelieferte Übersetzung
+    const langGroup = new Adw.PreferencesGroup({title: _('Language')});
+    connPage.add(langGroup);
+    const langOptions = [['', _('System language')], ...languages.map(code => [code, LANGUAGE_NAMES[code] ?? code])];
+    const langRow = new Adw.ComboRow({
+        title: _('Language'),
+        subtitle: _('Applies to the menu immediately and to this window when reopened'),
+        model: Gtk.StringList.new(langOptions.map(([, label]) => label)),
+    });
+    const syncLang = () => {
+        const i = langOptions.findIndex(([code]) => code === settings.get_string('language'));
+        langRow.selected = Math.max(0, i);
+    };
+    syncLang();
+    langRow.connect('notify::selected', () => settings.set_string('language', langOptions[langRow.selected][0]));
+    langGroup.add(langRow);
+
     // ------------------------------------------------ Seite: Menü
-    const menuPage = new Adw.PreferencesPage({title: 'Menü', icon_name: 'view-list-symbolic'});
+    const menuPage = new Adw.PreferencesPage({title: _('Menu'), icon_name: 'view-list-symbolic'});
     window.add(menuPage);
 
     // Räume: ein Schalter pro Raum, nichts abtippen
     const roomGroup = new Adw.PreferencesGroup({
-        title: 'Räume',
-        description: 'Räume aus Home Assistant mit ihren Lichtern und Music-Assistant-Playern. ' +
-            'Ausgeschaltete Räume erscheinen nicht im Menü.',
+        title: _('Rooms'),
+        description: _('Rooms from Home Assistant with their lights and Music Assistant players. Rooms switched off do not appear in the menu.'),
     });
     menuPage.add(roomGroup);
     let roomRows = [];
@@ -243,15 +261,15 @@ export function buildPreferences(window, settings) {
         });
         if (!rooms.length) {
             const row = new Adw.ActionRow({
-                title: 'Noch keine Räume geladen',
-                subtitle: 'Werden nach dem Verbindungstest angezeigt',
+                title: _('No rooms loaded yet'),
+                subtitle: _('Shown after the connection test'),
             });
-            row.add_suffix(iconButton('view-refresh-symbolic', 'Laden', test));
+            row.add_suffix(iconButton('view-refresh-symbolic', _('Load'), test));
             roomRows.push(row);
         } else if (empty) {
             roomRows.push(new Adw.ActionRow({
-                title: `${empty} weitere Räume ohne Lichter oder Player`,
-                subtitle: 'Werden im Menü nicht angezeigt', sensitive: false,
+                title: format(ngettext('%d more room without lights or players', '%d more rooms without lights or players', empty), empty),
+                subtitle: _('Not shown in the menu'), sensitive: false,
             }));
         }
         roomRows.forEach(r => roomGroup.add(r));
@@ -260,24 +278,23 @@ export function buildPreferences(window, settings) {
 
     // Schnelleinstellungen: ein Raum, aus der Liste gewählt
     const quickGroup = new Adw.PreferencesGroup({
-        title: 'Schnelleinstellungen',
-        description: 'Schalter für einen Raum im Systemmenü oben rechts: Klick schaltet das Licht, ' +
-            'der Pfeil öffnet Lautstärke und Szenen.',
+        title: _('Quick Settings'),
+        description: _('Toggle for one room in the system menu at the top right: a click switches the light, the arrow opens volume and scenes.'),
     });
     menuPage.add(quickGroup);
     refreshQuick = dynamicRows(menuPage, quickGroup, settings, 'quick-room', () => {
         const id = settings.get_string('quick-room');
         const room = rooms.find(r => r.id === id);
-        let subtitle = 'Aus – kein Schalter';
+        let subtitle = _('Off – no toggle');
         if (id)
-            subtitle = room ? areas.roomContents(room) : 'Raum wird geladen …';
+            subtitle = room ? areas.roomContents(room) : _('Loading room …');
         const row = new Adw.ActionRow({
-            title: id ? room?.name ?? 'Raum' : 'Raum wählen …',
+            title: id ? room?.name ?? _('Room') : _('Choose room …'),
             subtitle, use_markup: false, activatable: true,
         });
         row.add_prefix(new Gtk.Image({icon_name: 'user-home-symbolic'}));
         if (id) {
-            row.add_suffix(iconButton('user-trash-symbolic', 'Schalter entfernen',
+            row.add_suffix(iconButton('user-trash-symbolic', _('Remove toggle'),
                 () => settings.set_string('quick-room', '')));
         }
         row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
@@ -286,24 +303,24 @@ export function buildPreferences(window, settings) {
                 try {
                     await load();
                 } catch (e) {
-                    toast(`Räume nicht ladbar: ${describeError(e)}`);
+                    toast(format(_('Rooms could not be loaded: %s'), describeError(e)));
                     return;
                 }
             }
             const items = areas.pickableRooms(rooms);
             if (!items.length) {
-                toast('Keine Räume mit Lichtern oder Playern gefunden');
+                toast(_('No rooms with lights or players found'));
                 return;
             }
-            choose(window, 'Raum für die Schnelleinstellungen', items,
+            choose(window, _('Room for Quick Settings'), items,
                 it => settings.set_string('quick-room', it.id));
         });
         return [row];
     });
 
     const favGroup = new Adw.PreferencesGroup({
-        title: 'Geräte',
-        description: 'Diese Entitäten erscheinen im Panel-Menü – in dieser Reihenfolge.',
+        title: _('Devices'),
+        description: _('These entities appear in the panel menu – in this order.'),
     });
     menuPage.add(favGroup);
 
@@ -316,51 +333,50 @@ export function buildPreferences(window, settings) {
             const area = areaNameOf(id);
             const row = new Adw.ActionRow({
                 title: entities.friendlyName(s, id),
-                subtitle: s ? [area, id].filter(Boolean).join(' · ') : `${id} · noch nicht geladen`,
+                subtitle: s ? [area, id].filter(Boolean).join(' · ') : format(_('%s · not loaded yet'), id),
                 use_markup: false,
             });
             row.add_prefix(new Gtk.Image({
                 icon_name: entities.DOMAIN_ICONS[entities.domainOf(id)] ?? 'emblem-system-symbolic',
             }));
-            const up = iconButton('go-up-symbolic', 'Nach oben', () => setFavorites(entities.moveUp(favs, i)));
+            const up = iconButton('go-up-symbolic', _('Move up'), () => setFavorites(entities.moveUp(favs, i)));
             up.sensitive = i > 0;
             row.add_suffix(up);
-            row.add_suffix(iconButton('user-trash-symbolic', 'Entfernen',
+            row.add_suffix(iconButton('user-trash-symbolic', _('Remove'),
                 () => setFavorites(entities.without(favs, id))));
             return row;
         });
 
-        const add = new Adw.ButtonRow({title: 'Gerät hinzufügen …', start_icon_name: 'list-add-symbolic'});
+        const add = new Adw.ButtonRow({title: _('Add device …'), start_icon_name: 'list-add-symbolic'});
         add.connect('activated', async () => {
             if (!states.size) {
                 try {
                     await load();
                 } catch (e) {
-                    toast(`Entitäten nicht ladbar: ${describeError(e)}`);
+                    toast(format(_('Entities could not be loaded: %s'), describeError(e)));
                     return;
                 }
             }
-            choose(window, 'Gerät hinzufügen', entities.pickableEntities(states.values(), favs, areaNameOf),
+            choose(window, _('Add device'), entities.pickableEntities(states.values(), favs, areaNameOf),
                 it => setFavorites([...favs, it.id]));
         });
         rows.push(add);
         return rows;
     });
 
-    const mediaGroup = new Adw.PreferencesGroup({title: 'Medienanzeige'});
+    const mediaGroup = new Adw.PreferencesGroup({title: _('Media controls')});
     menuPage.add(mediaGroup);
     const mprisRow = new Adw.SwitchRow({
-        title: 'Player in der Medienanzeige zeigen',
-        subtitle: 'Spielende Music-Assistant-Player erscheinen in GNOMEs Medienanzeige, auf dem ' +
-            'Sperrbildschirm und in media-deck; die Medientasten steuern sie dann mit.',
+        title: _('Show players in the media controls'),
+        subtitle: _('Playing Music Assistant players appear in GNOME’s media controls, on the lock screen and in media-deck; the media keys control them as well.'),
     });
     settings.bind('mpris-export', mprisRow, 'active', Gio.SettingsBindFlags.DEFAULT);
     mediaGroup.add(mprisRow);
 
-    const searchGroup = new Adw.PreferencesGroup({title: 'Musiksuche'});
+    const searchGroup = new Adw.PreferencesGroup({title: _('Music search')});
     menuPage.add(searchGroup);
     const limit = Adw.SpinRow.new_with_range(1, 20, 1);
-    limit.title = 'Treffer pro Medientyp';
+    limit.title = _('Results per media type');
     limit.value = settings.get_int('search-limit');
     limit.connect('notify::value', () => settings.set_int('search-limit', limit.value));
     searchGroup.add(limit);

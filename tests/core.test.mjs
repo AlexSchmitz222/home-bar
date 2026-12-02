@@ -12,6 +12,11 @@ import {loadSnapshot, snapshotSummary} from '../extension/lib/core/home.js';
 import * as keyring from '../extension/lib/core/keyring.js';
 import {coverSource, CoverCache} from '../extension/lib/core/cover.js';
 import * as mpris from '../extension/lib/core/mpris.js';
+import {setTranslator} from '../extension/lib/core/i18n.js';
+import {useGerman} from './german.mjs';
+
+// Die Tests prüfen die Texte, die deutschsprachige Nutzer sehen (aus po/de.po)
+useGerman();
 
 // ------------------------------------------------------------ Attrappen
 
@@ -203,12 +208,12 @@ test('connectOnce: ready → auflösen, Fehler → ablehnen ohne Wiederholungshi
 test('Token: gesperrter Schlüsselbund wartet statt aufzugeben', () => {
     assert.deepEqual(keyring.tokenDecision({token: 'x'}), {connect: true});
     const locked = keyring.tokenDecision({token: null, locked: true});
-    assert.equal(locked.status, keyring.KEYRING_LOCKED);
+    assert.match(locked.status, /^Schlüsselbund gesperrt/);
     assert.equal(locked.retryMs, 1000);
     assert.equal(keyring.tokenDecision({token: null, locked: true, attempt: 500}).retryMs, 5000);
     assert.match(keyring.tokenDecision({token: null, error: 'kaputt'}).status, /nicht lesbar: kaputt/);
     const none = keyring.tokenDecision({token: null});
-    assert.equal(none.status, keyring.NO_TOKEN);
+    assert.match(none.status, /^Kein Token/);
     assert.ok(none.retryMs > locked.retryMs);
 });
 
@@ -455,7 +460,7 @@ test('loadSnapshot: fehlende Admin-Rechte bremsen nur die Registries', async () 
     assert.deepEqual(snap.maEntries, []);
     assert.equal(snap.warnings.length, 2);
     assert.match(snap.warnings[0], /Entitäten-Registry nicht ladbar: Unauthorized/);
-    assert.equal(snapshotSummary(snap, false, 0), 'Verbunden, 1 Entitäten, 3 Räume, ohne Music Assistant');
+    assert.equal(snapshotSummary(snap, false, 0), 'Verbunden, 1 Entität, 3 Räume, ohne Music Assistant');
 
     await assert.rejects(loadSnapshot({...ha, getStates: denied}), /Unauthorized/);
 });
@@ -609,4 +614,21 @@ test('MPRIS: Abgleich meldet an, ändert nur Geändertes, meldet ab', () => {
     sync.removeAll();
     assert.deepEqual(calls.at(-1), ['remove', 'media_player.wohn']);
     assert.deepEqual(sync.exportedIds, []);
+});
+
+// ------------------------------------------------------------ Sprache
+
+test('Sprache: ohne Übersetzer Englisch, Mehrzahl und Platzhalter übersetzt', () => {
+    const room = {lights: ['light.a', 'light.b'], players: ['p']};
+    try {
+        setTranslator();
+        assert.equal(areas.roomContents(room), '2 lights, 1 player');
+        assert.equal(keyring.tokenDecision({token: null}).status, 'No token – please enter one in the preferences');
+        assert.equal(entities.targetLabel('p.a', new Map([['p.a', 'Bad']]), ''), 'Play on: automatic (Bad)');
+    } finally {
+        useGerman();
+    }
+    assert.equal(areas.roomContents(room), '2 Lichter, 1 Player');
+    assert.equal(areas.roomContents({lights: ['light.a'], players: []}), '1 Licht');
+    assert.equal(entities.targetLabel('p.a', new Map([['p.a', 'Bad']]), ''), 'Abspielen auf: automatisch (Bad)');
 });

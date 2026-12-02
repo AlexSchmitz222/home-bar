@@ -23,13 +23,14 @@ auslösen, Sensoren ablesen und alle Lautsprecher steuern, ohne Browser-Tab.
   gemerkt) oder automatisch auf dem gerade laufenden.
 - **Live:** Änderungen kommen sofort per WebSocket an, inklusive Auto-Reconnect.
 - **Sicher:** Der Token liegt im GNOME-Schlüsselbund, nicht im Klartext.
+- **Sprachen:** Deutsch und Englisch, wählbar in den Einstellungen (Standard: Systemsprache).
 
 ## Installation
 
 Aus der Release-ZIP (ohne Repo-Checkout):
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v9.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v10.shell-extension.zip
 ```
 
 Oder aus dem Repo (testet, packt und installiert):
@@ -75,8 +76,9 @@ extension/                GNOME-Shell-Extension (GNOME 49/50)
   ui/quickToggle.js         Schalter für den Lieblingsraum in den Schnelleinstellungen
   ui/switchItem.js          Menü-Schalter, die nur auf Klicks reagieren (kein Flackern)
   schemas/                  GSettings-Schema
-tests/                      core.test.mjs (node), prefs_smoke.js (gjs)
-tools/                      devshell.sh (abgeschottete Test-Shell), screenshot.js
+po/                         Übersetzungen (de.po) und Vorlage (.pot)
+tests/                      core.test.mjs (node, mit deutscher Übersetzung), prefs_smoke.js (gjs)
+tools/                      devshell.sh (abgeschottete Test-Shell), screenshot.js, i18n.py (Übersetzungen)
 build.sh                    pack | install | release | test
 releases/                   fertige Stände als ZIP
 ```
@@ -96,6 +98,11 @@ tools/devshell.sh                     # verschachtelte, abgeschottete Shell (bra
 tail -f ~/.cache/home-bar-devshell/shell.log
 ./install.sh --dev                    # Symlink aufs Repo, nur zum Entwickeln
 ```
+
+**Übersetzen:** Texte stehen auf Englisch im Code (`_('…')`). Nach Änderungen
+`python3 tools/i18n.py extract && python3 tools/i18n.py update`, dann `po/de.po` ergänzen;
+`./build.sh test` prüft, dass nichts fehlt. Eine neue Sprache ist eine weitere `po/<code>.po`
+und erscheint dann automatisch in der Sprachauswahl.
 
 Die Test-Shell hat eigenen Session-Bus, eigene Einstellungen und einen eigenen
 Schlüsselbund unter `~/.cache/home-bar-devshell` (Token dort einmal eintragen;

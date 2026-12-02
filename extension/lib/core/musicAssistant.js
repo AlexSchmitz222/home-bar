@@ -4,6 +4,8 @@
 // Vorteil: ein Login (HA-Token), eine Verbindung, kein separater MA-Port nötig.
 // Desktop-neutral: braucht nur ein Objekt mit callService() (HAConnection).
 
+import {_, N_} from './i18n.js';
+
 export const SEARCH_TYPES = [
     ['tracks', 'track'],
     ['albums', 'album'],
@@ -15,10 +17,9 @@ export const SEARCH_TYPES = [
 ];
 
 export const NOT_SET_UP =
-    'Music Assistant ist in Home Assistant nicht eingerichtet ' +
-    '(Einstellungen → Geräte & Dienste → Integration „Music Assistant“ hinzufügen)';
+    N_('Music Assistant is not set up in Home Assistant (Settings → Devices & services → add the “Music Assistant” integration)');
 /** Fürs Menü: kurz, damit das Popup nicht bildschirmbreit wird. */
-export const NOT_SET_UP_SHORT = 'Music Assistant in Home Assistant nicht eingerichtet';
+export const NOT_SET_UP_SHORT = N_('Music Assistant not set up in Home Assistant');
 
 /** MA-Player = media_player-Einträge der Plattform music_assistant (ohne deaktivierte). */
 export function findPlayers(entityRegistry) {
@@ -199,7 +200,7 @@ export class MusicAssistant {
 
     async search(query, limit = 5) {
         if (!this._entryId)
-            throw new Error(NOT_SET_UP);
+            throw new Error(_(NOT_SET_UP));
         const res = await this._ha.callService('music_assistant', 'search', {
             data: {
                 config_entry_id: this._entryId,

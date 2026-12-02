@@ -4,6 +4,8 @@
 // Eine Entität gehört zum Bereich, der an ihr selbst eingetragen ist, sonst zum
 // Bereich ihres Geräts. Desktop-neutral.
 
+import {_, format, ngettext} from './i18n.js';
+
 /** Entitäten, die Nutzer in HA sehen (nicht deaktiviert/versteckt, keine Konfig/Diagnose). */
 export function usableEntity(e) {
     return !e.disabled_by && !e.hidden_by && !e.entity_category;
@@ -76,13 +78,13 @@ export function roomLightSummary(room, states) {
     const total = available.length;
     let text = '';
     if (room.lights.length && !total)
-        text = 'Licht nicht erreichbar';
+        text = _('Light unreachable');
     else if (total && on === 0)
-        text = 'Licht aus';
+        text = _('Light off');
     else if (total && on === total)
-        text = total === 1 ? 'Licht an' : 'alle Lichter an';
+        text = total === 1 ? _('Light on') : _('All lights on');
     else if (total)
-        text = `${on} von ${total} Lichtern an`;
+        text = format(_('%d of %d lights on'), on, total);
     return {on, total, text};
 }
 
@@ -95,10 +97,10 @@ export function roomToggleService(room, states) {
 export function roomContents(room) {
     const parts = [];
     if (room.lights.length)
-        parts.push(room.lights.length === 1 ? '1 Licht' : `${room.lights.length} Lichter`);
+        parts.push(format(ngettext('%d light', '%d lights', room.lights.length), room.lights.length));
     if (room.players.length)
-        parts.push(`${room.players.length} Player`);
-    return parts.join(', ') || 'keine Lichter oder Player';
+        parts.push(format(ngettext('%d player', '%d players', room.players.length), room.players.length));
+    return parts.join(', ') || _('No lights or players');
 }
 
 /**
@@ -107,7 +109,7 @@ export function roomContents(room) {
  */
 export function quickToggleState(room, states) {
     if (!room.lights.length)
-        return {checked: false, reactive: false, subtitle: 'keine Lichter'};
+        return {checked: false, reactive: false, subtitle: _('No lights')};
     const {on, total, text} = roomLightSummary(room, states);
     return {checked: on > 0, reactive: total > 0, subtitle: text};
 }

@@ -3,6 +3,8 @@
 // Regeln rund um Entitäten: was schaltbar ist, wie etwas beschriftet wird,
 // Favoritenlisten bearbeiten. Desktop-neutral (Icon-Namen sind freedesktop-Namen).
 
+import {_, N_, format} from './i18n.js';
+
 // Domains, die im Menü sinnvoll sind (schalten, auslösen oder anzeigen)
 export const DOMAIN_ICONS = {
     light: 'display-brightness-symbolic',
@@ -19,17 +21,23 @@ export const DOMAIN_ICONS = {
 
 export const SWITCHABLE = ['light', 'switch', 'fan', 'input_boolean', 'automation', 'script'];
 
-export const STATE_DE = {
-    on: 'an',
-    off: 'aus',
-    playing: 'spielt',
-    paused: 'pausiert',
-    idle: 'bereit',
-    standby: 'Standby',
-    buffering: 'lädt',
-    unavailable: 'nicht erreichbar',
-    unknown: 'unbekannt',
+// Zustände für die Anzeige (übersetzt mit stateText)
+export const STATE_TEXT = {
+    // Translators: state of a device
+    on: N_('on'),
+    // Translators: state of a device
+    off: N_('off'),
+    playing: N_('playing'),
+    paused: N_('paused'),
+    idle: N_('ready'),
+    standby: N_('standby'),
+    buffering: N_('loading'),
+    unavailable: N_('unavailable'),
+    unknown: N_('unknown'),
 };
+
+/** Zustand übersetzt; unbekannte Zustände unverändert. */
+export const stateText = state => (STATE_TEXT[state] ? _(STATE_TEXT[state]) : state);
 
 export const domainOf = id => id.split('.')[0];
 
@@ -61,7 +69,7 @@ export function sensorText(state, id) {
     if (!state)
         return `${name}: –`;
     const unit = state.attributes?.unit_of_measurement ?? '';
-    const value = STATE_DE[state.state] ?? state.state;
+    const value = stateText(state.state);
     return `${name}: ${value} ${unit}`.trim();
 }
 
@@ -88,7 +96,7 @@ export function playerLabel(state, id, displayName = null) {
     const nowPlaying = [a.media_title, a.media_artist].filter(Boolean).join(' – ');
     if (nowPlaying && state?.state === 'playing')
         return `${name}: ${nowPlaying}`;
-    return `${name} (${STATE_DE[state?.state] ?? state?.state ?? '?'})`;
+    return `${name} (${state?.state ? stateText(state.state) : '?'})`;
 }
 
 export const playButtonIcon = state => state?.state === 'playing'
@@ -115,17 +123,17 @@ export function targetChoices(playerIds, names, preferred = '') {
     const players = [...playerIds]
         .map(id => ({id, label: names.get(id) ?? id, selected: id === chosen}))
         .sort((a, b) => a.label.localeCompare(b.label, 'de'));
-    return [{id: '', label: 'Automatisch (spielender Player)', selected: chosen === ''}, ...players];
+    return [{id: '', label: _('Automatic (playing player)'), selected: chosen === ''}, ...players];
 }
 
 /** Zeile über der Suche: „Abspielen auf: Küche“ bzw. „… automatisch (Küche)“. */
 export function targetLabel(target, names, preferred = '') {
     const name = target ? names.get(target) ?? target : null;
     if (!name)
-        return 'Abspielen auf: kein Player';
+        return _('Play on: no player');
     return preferred && preferred === target
-        ? `Abspielen auf: ${name}`
-        : `Abspielen auf: automatisch (${name})`;
+        ? format(_('Play on: %s'), name)
+        : format(_('Play on: automatic (%s)'), name);
 }
 
 /**

@@ -15,6 +15,7 @@ import * as areas from '../lib/core/areas.js';
 import {describeError} from '../lib/core/errors.js';
 import * as ma from '../lib/core/musicAssistant.js';
 import {switchItem, syncSwitch} from './switchItem.js';
+import {_, format} from '../lib/core/i18n.js';
 
 const TYPE_ICONS = {
     track: 'audio-x-generic-symbolic',
@@ -43,29 +44,29 @@ class HomeBarIndicator extends PanelMenu.Button {
 
         this.add_child(new St.Icon({icon_name: 'user-home-symbolic', style_class: 'system-status-icon'}));
 
-        this._status = new PopupMenu.PopupMenuItem('Verbinde …', {reactive: false});
+        this._status = new PopupMenu.PopupMenuItem(_('Connecting …'), {reactive: false});
         this._status.label.clutter_text.line_wrap = true;
         this.menu.addMenuItem(this._status);
-        this._unlockItem = new PopupMenu.PopupImageMenuItem('Schlüsselbund entsperren …', 'dialog-password-symbolic');
+        this._unlockItem = new PopupMenu.PopupImageMenuItem(_('Unlock keyring …'), 'dialog-password-symbolic');
         this._unlockItem.connect('activate', () => this._unlockAction?.());
         this._unlockItem.visible = false;
         this.menu.addMenuItem(this._unlockItem);
 
-        this._roomsTitle = new PopupMenu.PopupSeparatorMenuItem('Räume');
+        this._roomsTitle = new PopupMenu.PopupSeparatorMenuItem(_('Rooms'));
         this.menu.addMenuItem(this._roomsTitle);
         this._roomsSection = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._roomsSection);
 
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Geräte'));
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(_('Devices')));
         this._devices = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._devices);
 
-        this._musicTitle = new PopupMenu.PopupSeparatorMenuItem('Musik');
+        this._musicTitle = new PopupMenu.PopupSeparatorMenuItem(_('Music'));
         this.menu.addMenuItem(this._musicTitle);
         this._playersSection = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._playersSection);
 
-        this._searchTitle = new PopupMenu.PopupSeparatorMenuItem('Suche');
+        this._searchTitle = new PopupMenu.PopupSeparatorMenuItem(_('Search'));
         this.menu.addMenuItem(this._searchTitle);
         this._buildSearch();
 
@@ -162,7 +163,7 @@ class HomeBarIndicator extends PanelMenu.Button {
             child: new St.Icon({icon_name: 'display-brightness-symbolic', style_class: 'popup-menu-icon'}),
             style_class: 'button home-bar-room-toggle',
             can_focus: true,
-            accessible_name: `Licht ${room.name}`,
+            accessible_name: format(_('Light %s'), room.name),
             y_align: Clutter.ActorAlign.CENTER,
             visible: room.lights.length > 0,
         });
@@ -233,7 +234,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         const favorites = this._settings.get_strv('favorite-entities');
         if (!favorites.length) {
             this._devices.addMenuItem(new PopupMenu.PopupMenuItem(
-                'Favoriten in den Einstellungen festlegen', {reactive: false}));
+                _('Choose favorites in the preferences'), {reactive: false}));
             return;
         }
         for (const id of favorites) {
@@ -279,11 +280,11 @@ class HomeBarIndicator extends PanelMenu.Button {
         const ids = this._playersOutsideRooms();
         this._musicTitle.visible = !this._ma.available || ids.length > 0 || this._ma.playerIds.size === 0;
         if (!this._ma.available) {
-            this._addInfo(this._playersSection, ma.NOT_SET_UP_SHORT);
+            this._addInfo(this._playersSection, _(ma.NOT_SET_UP_SHORT));
             return;
         }
         if (!this._ma.playerIds.size) {
-            this._addInfo(this._playersSection, 'Keine Music-Assistant-Player gefunden');
+            this._addInfo(this._playersSection, _('No Music Assistant players found'));
             return;
         }
         for (const id of ids)
@@ -335,9 +336,9 @@ class HomeBarIndicator extends PanelMenu.Button {
         const row = new PopupMenu.PopupBaseMenuItem({activate: false});
         let playBtn = null;
         for (const [icon, fn, name] of [
-            ['media-skip-backward-symbolic', () => this._ma.previous(id), 'Zurück'],
-            ['media-playback-start-symbolic', () => this._ma.playPause(id), 'Abspielen/Pause'],
-            ['media-skip-forward-symbolic', () => this._ma.next(id), 'Weiter'],
+            ['media-skip-backward-symbolic', () => this._ma.previous(id), _('Previous')],
+            ['media-playback-start-symbolic', () => this._ma.playPause(id), _('Play/Pause')],
+            ['media-skip-forward-symbolic', () => this._ma.next(id), _('Next')],
         ]) {
             const btn = new St.Button({
                 child: new St.Icon({icon_name: icon, style_class: 'popup-menu-icon'}),
@@ -352,7 +353,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         }
         const slider = new Slider(0);
         slider.x_expand = true;
-        slider.accessible_name = 'Lautstärke';
+        slider.accessible_name = _('Volume');
         row.add_child(slider);
         menu.addMenuItem(row);
 
@@ -372,7 +373,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         // Gruppieren: Schalter für Player derselben Familie
         const candidates = this._ma.groupCandidates(id, this._states);
         if (candidates.length) {
-            const title = new PopupMenu.PopupMenuItem('Zusammen abspielen mit', {reactive: false});
+            const title = new PopupMenu.PopupMenuItem(_('Play together with'), {reactive: false});
             title.label.style_class = 'home-bar-dim';
             menu.addMenuItem(title);
             for (const other of candidates) {
@@ -437,7 +438,7 @@ class HomeBarIndicator extends PanelMenu.Button {
     _buildSearch() {
         this._searchItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         this._entry = new St.Entry({
-            hint_text: 'Musik, Radio, Hörbücher, Podcasts …',
+            hint_text: _('Music, radio, audiobooks, podcasts …'),
             can_focus: true,
             x_expand: true,
             style_class: 'home-bar-search',
@@ -502,8 +503,8 @@ class HomeBarIndicator extends PanelMenu.Button {
             this._settings.get_string('search-target'));
         const name = this._states.get(target)?.attributes?.friendly_name;
         this._entry.hint_text = name
-            ? `Suchen & abspielen auf ${name} …`
-            : 'Musik, Radio, Hörbücher, Podcasts …';
+            ? format(_('Search & play on %s …'), name)
+            : _('Music, radio, audiobooks, podcasts …');
     }
 
     async _search(query) {
@@ -512,12 +513,12 @@ class HomeBarIndicator extends PanelMenu.Button {
         if (!query)
             return;
 
-        this._results.addMenuItem(new PopupMenu.PopupMenuItem('Suche …', {reactive: false}));
+        this._results.addMenuItem(new PopupMenu.PopupMenuItem(_('Searching …'), {reactive: false}));
         try {
             const items = await this._ma.search(query, this._settings.get_int('search-limit'));
             this._results.removeAll();
             if (!items.length) {
-                this._results.addMenuItem(new PopupMenu.PopupMenuItem('Nichts gefunden', {reactive: false}));
+                this._results.addMenuItem(new PopupMenu.PopupMenuItem(_('Nothing found'), {reactive: false}));
                 return;
             }
             for (const it of items) {
@@ -544,7 +545,7 @@ class HomeBarIndicator extends PanelMenu.Button {
 
     _notifyError(e) {
         console.error('Home Bar:', e);
-        this.setStatus(`Fehler: ${describeError(e)}`);
+        this.setStatus(format(_('Error: %s'), describeError(e)));
     }
 
     _addTimeout(ms, fn) {

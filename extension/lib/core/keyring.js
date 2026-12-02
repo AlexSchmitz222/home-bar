@@ -4,9 +4,10 @@
 // Auto-Login) ist der Schlüsselbund nach dem Start der Shell noch gesperrt –
 // dann nicht aufgeben, sondern warten, bis er entsperrt ist. Desktop-neutral.
 
-export const KEYRING_LOCKED =
-    'Schlüsselbund gesperrt – Home Bar verbindet sich, sobald er entsperrt ist';
-export const NO_TOKEN = 'Kein Token – bitte in den Einstellungen eintragen';
+import {_, N_, format} from './i18n.js';
+
+export const KEYRING_LOCKED = N_('Keyring locked – Home Bar connects as soon as it is unlocked');
+export const NO_TOKEN = N_('No token – please enter one in the preferences');
 
 /** Gesperrt: anfangs jede Sekunde nachsehen (Entsperren soll sofort wirken), später seltener. */
 export const lockedRetryMs = attempt => (attempt < 120 ? 1000 : 5000);
@@ -20,8 +21,8 @@ export function tokenDecision({token, locked = false, error = null, attempt = 0}
     if (token)
         return {connect: true};
     if (locked)
-        return {status: KEYRING_LOCKED, retryMs: lockedRetryMs(attempt)};
+        return {status: _(KEYRING_LOCKED), retryMs: lockedRetryMs(attempt)};
     if (error)
-        return {status: `Schlüsselbund nicht lesbar: ${error}`, retryMs: 10000};
-    return {status: NO_TOKEN, retryMs: 30000};
+        return {status: format(_('Keyring not readable: %s'), error), retryMs: 10000};
+    return {status: _(NO_TOKEN), retryMs: 30000};
 }
