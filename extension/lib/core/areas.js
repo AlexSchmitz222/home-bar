@@ -4,7 +4,7 @@
 // Eine Entität gehört zum Bereich, der an ihr selbst eingetragen ist, sonst zum
 // Bereich ihres Geräts. Desktop-neutral.
 
-import {_, format, ngettext} from './i18n.js';
+import {_, compareText, format, ngettext} from './i18n.js';
 
 /** Entitäten, die Nutzer in HA sehen (nicht deaktiviert/versteckt, keine Konfig/Diagnose). */
 export function usableEntity(e) {
@@ -44,14 +44,14 @@ export function listRooms({areas, entityRegistry, deviceRegistry, playerIds, sta
         else if (e.entity_id.startsWith('scene.'))
             room.scenes.push(e.entity_id);
     }
-    const byName = (a, b) => (states.get(a)?.attributes?.friendly_name ?? a)
-        .localeCompare(states.get(b)?.attributes?.friendly_name ?? b, 'de');
+    const byName = (a, b) => compareText(states.get(a)?.attributes?.friendly_name ?? a,
+        states.get(b)?.attributes?.friendly_name ?? b);
     for (const room of rooms.values()) {
         room.lights.sort(byName);
         room.players.sort(byName);
         room.scenes.sort(byName);
     }
-    return [...rooms.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return [...rooms.values()].sort((a, b) => compareText(a.name, b.name));
 }
 
 export const isEmptyRoom = room => !room.lights.length && !room.players.length;

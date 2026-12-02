@@ -108,6 +108,21 @@ export function playerProperties(state, artUrl = null) {
 /** Eigenschaften der Zusatz-Schnittstelle für media-deck. */
 export const deckProperties = deviceName => ({DeviceName: deviceName, Remote: true});
 
+/**
+ * Anzeigenamen eines Players: Identity = Name des Players (Titel in GNOMEs Medienanzeige),
+ * DeviceName = Raum; teilen sich mehrere Player den Raum, mit Player-Name, damit sie
+ * unterscheidbar bleiben. Ohne Raum: der Player-Name.
+ */
+export function playerNames({playerName, roomName = null, playersInRoom = 1}) {
+    let deviceName = playerName;
+    if (roomName)
+        deviceName = playersInRoom > 1 ? `${roomName} · ${playerName}` : roomName;
+    return {identity: `${playerName} (Home Bar)`, deviceName};
+}
+
+/** Ab dieser Abweichung (µs) gilt eine Positionsänderung als Sprung (Signal Seeked). */
+export const SEEK_THRESHOLD_US = 2e6;
+
 /** Namen der Eigenschaften, die sich geändert haben. */
 export function changedKeys(before, after) {
     return Object.keys(after).filter(k => JSON.stringify(before?.[k]) !== JSON.stringify(after[k]));
@@ -152,15 +167,18 @@ export function commandToService(method, args, state, nowMs) {
 
 /**
  * Hält die angemeldeten Player mit den Home-Assistant-Zuständen im Gleichstand.
- * server: {add(id, busName, props), update(id, changes), remove(id)} – props/changes je
- * Schnittstelle: {root, player, deck}. deviceName(id) → Anzeigename, artUrl(state) → URI|null.
+ * server: {add(id, busName, props), update(id, changes), seeked(id, µs), remove(id)} –
+ * props/changes je Schnittstelle: {root, player, deck}. names(id) → {identity, deviceName}
+ * (siehe playerNames), artUrl(state) → URI|null.
  */
 export class MprisSync {
-    constructor({server, deviceName, artUrl = () => null}) {
+    constructor({server, names, artUrl = () => null, now = () => Date.now()}) {
         this._server = server;
-        this._deviceName = deviceName;
+        this._names = names;
         this._artUrl = artUrl;
+        this._now = now;
         this._exported = new Map(); // id → {root, player, deck}
+        this._states = new Map();   // id → letzter State (für Sprünge der Position)
     }
 
     get exportedIds() {
@@ -168,25 +186,39 @@ export class MprisSync {
     }
 
     _props(id, state) {
-        const name = this._deviceName(id);
+        const {identity, deviceName} = this._names(id);
         return {
-            root: {Identity: `${name} (Home Bar)`},
+            root: {Identity: identity},
             player: playerProperties(state, this._artUrl(state)),
-            deck: deckProperties(name),
+            deck: deckProperties(deviceName),
         };
+    }
+
+    /** Position gesprungen (Spulen, neuer Titel)? Dann Seeked senden – Clients rechnen sonst falsch weiter. */
+    _checkSeek(id, before, state) {
+        if (!before)
+            return;
+        const now = this._now();
+        const expected = position(before, now);
+        const actual = position(state, now);
+        if (trackId(before) !== trackId(state) || Math.abs(actual - expected) > SEEK_THRESHOLD_US)
+            this._server.seeked(id, actual);
     }
 
     update(id, state) {
         const before = this._exported.get(id);
+        const beforeState = this._states.get(id);
         if (!shouldExport(state)) {
             if (before) {
                 this._exported.delete(id);
+                this._states.delete(id);
                 this._server.remove(id);
             }
             return;
         }
         const after = this._props(id, state);
         this._exported.set(id, after);
+        this._states.set(id, state);
         if (!before) {
             this._server.add(id, busName(id), after);
             return;
@@ -199,11 +231,13 @@ export class MprisSync {
         }
         if (Object.keys(changes).length)
             this._server.update(id, changes);
+        this._checkSeek(id, beforeState, state);
     }
 
     removeAll() {
         for (const id of this._exported.keys())
             this._server.remove(id);
         this._exported.clear();
+        this._states.clear();
     }
 }

@@ -43,6 +43,11 @@ export function format(str, ...args) {
     return str.replace(/%(?:(\d+)\$)?[sd]/g, (_m, pos) => String(args[pos ? Number(pos) - 1 : next++]));
 }
 
+/** Texte in der aktiven Sprache vergleichen (zum Sortieren von Namen). */
+export function compareText(a, b) {
+    return String(a).localeCompare(String(b), numberLocale);
+}
+
 /** Number in the current locale with up to `digits` decimals, e.g. 0.5 → '0.5' (en) / '0,5' (de). */
 export function number(n, digits = 0, minDigits = 0) {
     return n.toLocaleString(numberLocale, {minimumFractionDigits: minDigits, maximumFractionDigits: digits});

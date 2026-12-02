@@ -71,8 +71,9 @@ class RoomToggle extends QuickMenuToggle {
         if (room.lights.length > 1) {
             for (const id of room.lights) {
                 const s = states.get(id);
-                const item = switchItem(entities.friendlyName(s, id), entities.isOn(s), on =>
-                    this._call(this._ha.callService('light', entities.switchService(on), {target: {entity_id: id}})));
+                const item = switchItem(entities.friendlyName(s, id), entities.isOn(s),
+                    on => this._ha.callService('light', entities.switchService(on), {target: {entity_id: id}}),
+                    {actual: () => entities.isOn(this._getStates().get(id)), onError: e => this._onError(e)});
                 this.menu.addMenuItem(item);
                 this._lightItems.set(id, item);
             }

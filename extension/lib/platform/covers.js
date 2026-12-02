@@ -39,21 +39,25 @@ export function createCoverLoader(getToken) {
 
     // Reste einer früheren Sitzung (z. B. nach einem Absturz der Shell) wegräumen;
     // Laden wartet darauf, damit kein frisches Cover mitgelöscht wird.
-    const cleaned = new Promise(resolve => {
-        Gio.File.new_for_path(dir).enumerate_children_async('standard::name', Gio.FileQueryInfoFlags.NONE,
-            GLib.PRIORITY_LOW, cancellable, (d, res) => {
+    const cleaned = (async () => {
+        const call = (obj, method, ...args) => new Promise((resolve, reject) => {
+            obj[`${method}_async`](...args, GLib.PRIORITY_LOW, cancellable, (o, res) => {
                 try {
-                    const it = d.enumerate_children_finish(res);
-                    for (let info = it.next_file(null); info; info = it.next_file(null)) {
-                        try {
-                            it.get_child(info).delete(null);
-                        } catch {}
-                    }
-                    it.close(null);
-                } catch {} // Ordner gibt es noch nicht
-                resolve();
+                    resolve(o[`${method}_finish`](res));
+                } catch (e) {
+                    reject(e);
+                }
             });
-    });
+        });
+        try {
+            const folder = Gio.File.new_for_path(dir);
+            const it = await call(folder, 'enumerate_children', 'standard::name', Gio.FileQueryInfoFlags.NONE);
+            for (let batch = await call(it, 'next_files', 32); batch.length; batch = await call(it, 'next_files', 32)) {
+                await Promise.all(batch.map(info => call(it.get_child(info), 'delete').catch(() => {})));
+            }
+            await call(it, 'close').catch(() => {});
+        } catch {} // Ordner gibt es noch nicht, oder abgebrochen
+    })();
 
     return {
         async load({url, auth}) {

@@ -175,8 +175,9 @@ class HomeBarIndicator extends PanelMenu.Button {
 
         for (const id of room.lights) {
             const s = this._states.get(id);
-            const item = switchItem(entities.friendlyName(s, id), entities.isOn(s), on =>
-                this._call(this._ha.callService('light', entities.switchService(on), {target: {entity_id: id}})));
+            const item = switchItem(entities.friendlyName(s, id), entities.isOn(s),
+                on => this._ha.callService('light', entities.switchService(on), {target: {entity_id: id}}),
+                {actual: () => entities.isOn(this._states.get(id)), onError: e => this._notifyError(e)});
             item.setSensitive(!entities.isUnavailable(s));
             sub.menu.addMenuItem(item);
             this._lightItems.set(id, item);
@@ -243,9 +244,9 @@ class HomeBarIndicator extends PanelMenu.Button {
 
             switch (entities.deviceKind(id)) {
             case 'switch': {
-                const item = switchItem(name, entities.isOn(s), on =>
-                    this._call(this._ha.callService('homeassistant', entities.switchService(on),
-                        {target: {entity_id: id}})));
+                const item = switchItem(name, entities.isOn(s),
+                    on => this._ha.callService('homeassistant', entities.switchService(on), {target: {entity_id: id}}),
+                    {actual: () => entities.isOn(this._states.get(id)), onError: e => this._notifyError(e)});
                 item.setSensitive(!entities.isUnavailable(s));
                 this._devices.addMenuItem(item);
                 break;
@@ -378,8 +379,9 @@ class HomeBarIndicator extends PanelMenu.Button {
             menu.addMenuItem(title);
             for (const other of candidates) {
                 const name = this._playerNames?.get(other) ?? entities.friendlyName(this._states.get(other), other);
-                const item = switchItem(name, ma.isGroupedWith(id, other, this._states), on =>
-                    this._call(this._ma.setGrouped(id, other, on, this._states)));
+                const item = switchItem(name, ma.isGroupedWith(id, other, this._states),
+                    on => this._ma.setGrouped(id, other, on, this._states),
+                    {actual: () => ma.isGroupedWith(id, other, this._states), onError: e => this._notifyError(e)});
                 item.setSensitive(!entities.isUnavailable(this._states.get(other)));
                 menu.addMenuItem(item);
                 entry.groupItems.set(other, item);

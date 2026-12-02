@@ -11,10 +11,10 @@ import {MprisServer} from './platform/mpris.js';
 export class Media {
     /**
      * ha: HAConnection, getStates() → Map, baseUrl: Server-URL, getToken() → Token,
-     * deviceName(id) → Raum/Name, onCoverLoaded() → Oberfläche neu zeichnen,
+     * names(id) → {identity, deviceName} (core/mpris.playerNames), onCoverLoaded() → Oberfläche neu zeichnen,
      * onRaise() → Menü öffnen, exportMpris: Player als MPRIS anmelden.
      */
-    constructor({ha, getStates, baseUrl, getToken, deviceName, onCoverLoaded, onRaise, exportMpris}) {
+    constructor({ha, getStates, baseUrl, getToken, names, onCoverLoaded, onRaise, exportMpris}) {
         this._ha = ha;
         this._getStates = getStates;
         this._baseUrl = baseUrl;
@@ -39,7 +39,7 @@ export class Media {
             });
             this._sync = new mpris.MprisSync({
                 server: this._server,
-                deviceName,
+                names,
                 artUrl: state => this.cover(state)?.uri ?? null,
             });
         }
@@ -50,21 +50,35 @@ export class Media {
         return this._covers.get(coverSource(state, this._baseUrl));
     }
 
-    /** Player-Liste nach dem Laden setzen und alle einmal abgleichen. */
+    /** Cover aller Player anheften: deren Dateien zeigen Menü und Medienanzeige noch an. */
+    _pinCovers() {
+        const states = this._getStates();
+        const urls = [...this._playerIds]
+            .map(id => coverSource(states.get(id), this._baseUrl)?.url)
+            .filter(Boolean);
+        this._covers.pin(urls);
+    }
+
+    /** Player-Liste nach dem (Neu-)Laden setzen und alle einmal abgleichen. */
     setPlayers(playerIds) {
+        // Nach einer Neuverbindung alles erneut versuchen (z. B. HA war gerade neu gestartet)
+        this._covers.forgetFailures();
         for (const id of this._playerIds) {
             if (!playerIds.has(id))
                 this._sync?.update(id, undefined);
         }
         this._playerIds = new Set(playerIds);
+        this._pinCovers();
         for (const id of this._playerIds)
             this._sync?.update(id, this._getStates().get(id));
     }
 
     /** Ein Player hat sich geändert. */
     update(id) {
-        if (this._playerIds.has(id))
-            this._sync?.update(id, this._getStates().get(id));
+        if (!this._playerIds.has(id))
+            return;
+        this._pinCovers();
+        this._sync?.update(id, this._getStates().get(id));
     }
 
     _command(id, method, args) {

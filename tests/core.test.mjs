@@ -10,7 +10,7 @@ import * as entities from '../extension/lib/core/entities.js';
 import * as areas from '../extension/lib/core/areas.js';
 import {loadSnapshot, snapshotSummary} from '../extension/lib/core/home.js';
 import * as keyring from '../extension/lib/core/keyring.js';
-import {coverSource, CoverCache} from '../extension/lib/core/cover.js';
+import {coverSource, CoverCache, RETRY_MS} from '../extension/lib/core/cover.js';
 import * as mpris from '../extension/lib/core/mpris.js';
 import {setTranslator} from '../extension/lib/core/i18n.js';
 import {useGerman} from './german.mjs';
@@ -595,9 +595,11 @@ test('MPRIS: Abgleich meldet an, ändert nur Geändertes, meldet ab', () => {
         server: {
             add: (id, name, props) => calls.push(['add', id, name, props.deck]),
             update: (id, changes) => calls.push(['update', id, changes]),
+            seeked: (id, us) => calls.push(['seeked', id, us]),
             remove: id => calls.push(['remove', id]),
         },
-        deviceName: () => 'Wohnzimmer',
+        names: () => mpris.playerNames({playerName: 'Box', roomName: 'Wohnzimmer'}),
+        now: () => T0,
     });
     sync.update('media_player.wohn', {state: 'idle'});
     assert.equal(calls.length, 0);
@@ -631,4 +633,93 @@ test('Sprache: ohne Übersetzer Englisch, Mehrzahl und Platzhalter übersetzt', 
     assert.equal(areas.roomContents(room), '2 Lichter, 1 Player');
     assert.equal(areas.roomContents({lights: ['light.a'], players: []}), '1 Licht');
     assert.equal(entities.targetLabel('p.a', new Map([['p.a', 'Bad']]), ''), 'Abspielen auf: automatisch (Bad)');
+});
+
+// ------------------------------------------------------------ Befunde aus dem Code-Review
+
+test('Cover: angeheftete Bilder werden nicht verdrängt, Fehler nach Wartezeit erneut versucht', async () => {
+    let now = 0;
+    const evicted = [];
+    let fail = true;
+    const loads = [];
+    const cache = new CoverCache({
+        size: 1,
+        now: () => now,
+        load: async ({url}) => {
+            loads.push(url);
+            if (url === 'wackelt' && fail)
+                throw new Error('502');
+            return url;
+        },
+        evict: v => evicted.push(v),
+    });
+    const tick = () => new Promise(r => setTimeout(r, 0));
+    cache.get({url: 'pausiert'});
+    await tick();
+    cache.pin(['pausiert']);           // pausierter Player zeigt dieses Cover noch
+    cache.get({url: 'b'});
+    await tick();
+    cache.pin(['pausiert', 'c']);      // jetzt spielt ein anderer Player mit Cover c
+    cache.get({url: 'c'});
+    await tick();
+    assert.ok(!evicted.includes('pausiert'));
+    assert.deepEqual(evicted, ['b']);
+    assert.equal(cache.get({url: 'c'}), 'c');
+
+    cache.get({url: 'wackelt'});
+    await tick();
+    fail = false;
+    cache.get({url: 'wackelt'});      // noch in der Wartezeit
+    await tick();
+    assert.equal(loads.filter(u => u === 'wackelt').length, 1);
+    now += RETRY_MS + 1;
+    cache.get({url: 'wackelt'});
+    await tick();
+    assert.equal(loads.filter(u => u === 'wackelt').length, 2);   // nach der Wartezeit erneut geladen
+
+    // forgetFailures: sofort erneut versuchen (z. B. nach Neuverbindung)
+    fail = true;
+    cache.get({url: 'neu'});
+    loads.length = 0;
+    await tick();
+    cache.forgetFailures();
+    cache.get({url: 'neu'});
+    await tick();
+    assert.equal(loads.filter(u => u === 'neu').length, 1);
+});
+
+test('MPRIS: Namen unterscheidbar, Seeked bei Sprüngen', () => {
+    assert.deepEqual(mpris.playerNames({playerName: 'Sonos', roomName: 'Wohnzimmer', playersInRoom: 1}),
+        {identity: 'Sonos (Home Bar)', deviceName: 'Wohnzimmer'});
+    assert.deepEqual(mpris.playerNames({playerName: 'Sonos', roomName: 'Wohnzimmer', playersInRoom: 2}),
+        {identity: 'Sonos (Home Bar)', deviceName: 'Wohnzimmer · Sonos'});
+    assert.deepEqual(mpris.playerNames({playerName: 'Küche'}), {identity: 'Küche (Home Bar)', deviceName: 'Küche'});
+
+    let now = T0;
+    const seeks = [];
+    const sync = new mpris.MprisSync({
+        server: {add() {}, update() {}, remove() {}, seeked: (id, us) => seeks.push(us)},
+        names: () => ({identity: 'x', deviceName: 'x'}),
+        now: () => now,
+    });
+    sync.update('p', playing());
+    now = T0 + 5000;
+    sync.update('p', playing({volume_level: 0.9}));       // läuft normal weiter: kein Sprung
+    assert.deepEqual(seeks, []);
+    sync.update('p', playing({media_position: 120, media_position_updated_at: new Date(now).toISOString()}));
+    assert.deepEqual(seeks, [120e6]);                     // gespult
+    sync.update('p', playing({media_title: 'Neu', media_position: 0, media_position_updated_at: new Date(now).toISOString()}));
+    assert.deepEqual(seeks, [120e6, 0]);                  // neuer Titel
+});
+
+test('Sortierung folgt der gewählten Sprache', () => {
+    const names = new Map([['a', 'Zimmer'], ['b', 'Äpfel'], ['c', 'Bad']]);
+    const order = () => entities.targetChoices(new Set(names.keys()), names).slice(1).map(c => c.label);
+    assert.deepEqual(order(), ['Äpfel', 'Bad', 'Zimmer']);       // de: Ä wie A
+    try {
+        setTranslator(undefined, undefined, 'sv');                  // schwedisch: Ä nach Z
+        assert.deepEqual(order(), ['Bad', 'Zimmer', 'Äpfel']);
+    } finally {
+        useGerman();
+    }
 });

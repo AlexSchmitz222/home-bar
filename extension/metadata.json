@@ -8,6 +8,6 @@
   ],
   "settings-schema": "org.gnome.shell.extensions.home-bar",
   "url": "https://github.com/alexschmitz222/home-bar",
-  "version": 10,
+  "version": 11,
   "gettext-domain": "home-bar@alexschmitz222.github.io"
 }

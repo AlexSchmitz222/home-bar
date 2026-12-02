@@ -3,7 +3,7 @@
 // Regeln rund um Entitäten: was schaltbar ist, wie etwas beschriftet wird,
 // Favoritenlisten bearbeiten. Desktop-neutral (Icon-Namen sind freedesktop-Namen).
 
-import {_, N_, format} from './i18n.js';
+import {_, N_, compareText, format} from './i18n.js';
 
 // Domains, die im Menü sinnvoll sind (schalten, auslösen oder anzeigen)
 export const DOMAIN_ICONS = {
@@ -122,7 +122,7 @@ export function targetChoices(playerIds, names, preferred = '') {
     const chosen = playerIds.has(preferred) ? preferred : '';
     const players = [...playerIds]
         .map(id => ({id, label: names.get(id) ?? id, selected: id === chosen}))
-        .sort((a, b) => a.label.localeCompare(b.label, 'de'));
+        .sort((a, b) => compareText(a.label, b.label));
     return [{id: '', label: _('Automatic (playing player)'), selected: chosen === ''}, ...players];
 }
 
@@ -152,7 +152,7 @@ export function pickableEntities(states, favorites, areaNameOf = () => null) {
                 icon: DOMAIN_ICONS[domainOf(s.entity_id)],
             };
         })
-        .sort((a, b) => a.title.localeCompare(b.title, 'de'));
+        .sort((a, b) => compareText(a.title, b.title));
 }
 
 /** Eintrag i eine Position nach oben schieben (neue Liste). */

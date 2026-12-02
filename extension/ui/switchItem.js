@@ -8,12 +8,20 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const syncing = new WeakSet();
 
-/** onUserToggle(on) läuft nur bei Bedienung, nicht bei syncSwitch(). */
-export function switchItem(label, on, onUserToggle) {
+/**
+ * onUserToggle(on) → Promise läuft nur bei Bedienung, nicht bei syncSwitch().
+ * Scheitert der Aufruf, springt der Schalter auf actual() zurück (was wirklich gilt)
+ * und onError(e) meldet den Fehler – sonst zeigte er einen Zustand, den es nicht gibt.
+ */
+export function switchItem(label, on, onUserToggle, {actual, onError}) {
     const item = new PopupMenu.PopupSwitchMenuItem(label, on);
     item.connect('toggled', (_item, state) => {
-        if (!syncing.has(item))
-            onUserToggle(state);
+        if (syncing.has(item))
+            return;
+        Promise.resolve(onUserToggle(state)).catch(e => {
+            syncSwitch(item, actual());
+            onError(e);
+        });
     });
     return item;
 }

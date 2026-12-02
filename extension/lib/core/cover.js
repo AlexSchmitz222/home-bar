@@ -22,20 +22,28 @@ export function coverSource(state, baseUrl) {
     return null;
 }
 
+/** Nach einem Fehler so lange warten, bevor dasselbe Bild erneut geladen wird. */
+export const RETRY_MS = 60 * 1000;
+const MAX_FAILED = 64;
+
 /**
  * Kleiner LRU-Zwischenspeicher für geladene Cover.
  * load(source) → Promise<value>, evict(value) räumt ein verdrängtes Bild weg,
  * onLoaded(url) meldet, dass ein Bild jetzt da ist (Oberfläche neu zeichnen).
+ * Angeheftete URLs (pin) werden nie verdrängt – deren Datei zeigt noch ein Player
+ * an (Menü, mpris:artUrl), auch wenn er pausiert und keine Updates mehr bekommt.
  */
 export class CoverCache {
-    constructor({load, evict = () => {}, onLoaded = () => {}, size = 16}) {
+    constructor({load, evict = () => {}, onLoaded = () => {}, size = 16, now = () => Date.now()}) {
         this._load = load;
         this._evict = evict;
         this._onLoaded = onLoaded;
         this._size = size;
+        this._now = now;
         this._items = new Map();   // url → value (Reihenfolge = zuletzt benutzt)
         this._pending = new Set();
-        this._failed = new Set();  // nicht in Schleife neu versuchen
+        this._failed = new Map();  // url → Zeitpunkt des Fehlers (erneuter Versuch nach RETRY_MS)
+        this._pinned = new Set();
         this._closed = false;
     }
 
@@ -50,9 +58,35 @@ export class CoverCache {
             this._items.set(url, value);
             return value;
         }
-        if (!this._pending.has(url) && !this._failed.has(url))
+        const failedAt = this._failed.get(url);
+        if (failedAt !== undefined && this._now() - failedAt < RETRY_MS)
+            return null;
+        if (!this._pending.has(url))
             this._start(source);
         return null;
+    }
+
+    /** Diese URLs sind gerade in Gebrauch und dürfen nicht verdrängt werden. */
+    pin(urls) {
+        this._pinned = new Set(urls);
+        this._trim();
+    }
+
+    /** Fehler vergessen (z. B. nach einer Neuverbindung) – alles darf es erneut versuchen. */
+    forgetFailures() {
+        this._failed.clear();
+    }
+
+    _trim() {
+        // Älteste nicht angeheftete zuerst; sind alle angeheftet, darf es mehr werden
+        for (const [url, value] of this._items) {
+            if (this._items.size <= this._size)
+                break;
+            if (this._pinned.has(url))
+                continue;
+            this._items.delete(url);
+            this._evict(value);
+        }
     }
 
     async _start(source) {
@@ -64,15 +98,15 @@ export class CoverCache {
                 this._evict(value);
                 return;
             }
+            this._failed.delete(url);
             this._items.set(url, value);
-            while (this._items.size > this._size) {
-                const [oldUrl, oldValue] = this._items.entries().next().value;
-                this._items.delete(oldUrl);
-                this._evict(oldValue);
-            }
+            this._trim();
             this._onLoaded(url);
         } catch {
-            this._failed.add(url);
+            this._failed.delete(url);
+            this._failed.set(url, this._now());
+            if (this._failed.size > MAX_FAILED)
+                this._failed.delete(this._failed.keys().next().value);
         } finally {
             this._pending.delete(url);
         }
@@ -84,5 +118,6 @@ export class CoverCache {
         for (const value of this._items.values())
             this._evict(value);
         this._items.clear();
+        this._failed.clear();
     }
 }

@@ -72,6 +72,19 @@ const pack = (name, value) => name === 'Metadata'
     : new GLib.Variant(TYPES[name], value);
 
 /**
+ * Adresse des Session-Busses ohne blockierenden Aufruf: aus der Umgebung der Shell,
+ * sonst der übliche systemd-Pfad. (Gio.dbus_address_get_for_bus_sync könnte blockieren
+ * oder einen Bus starten.)
+ */
+function sessionBusAddress() {
+    const env = GLib.getenv('DBUS_SESSION_BUS_ADDRESS');
+    if (env)
+        return env;
+    const runtime = GLib.getenv('XDG_RUNTIME_DIR');
+    return runtime ? `unix:path=${GLib.build_filenamev([runtime, 'bus'])}` : null;
+}
+
+/**
  * onCommand(id, method, args) – Methodenaufruf oder Volume-Setzen von außen
  * (method 'Raise' | 'Play' | … | 'Volume'); getPosition(id) → µs.
  */
@@ -87,7 +100,11 @@ export class MprisServer {
         this.remove(id);
         const entry = {props: structuredCloneProps(props), connection: null, exported: [], ownerId: 0, closed: false};
         this._players.set(id, entry);
-        this._address ??= Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null);
+        this._address ??= sessionBusAddress();
+        if (!this._address) {
+            console.warn('Home Bar: Adresse des Session-Busses unbekannt – MPRIS-Export aus');
+            return;
+        }
         const flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT |
             Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION;
         Gio.DBusConnection.new_for_address(this._address, flags, null, null, (_src, res) => {

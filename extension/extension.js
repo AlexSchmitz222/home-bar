@@ -16,7 +16,8 @@ import {keyringLocked, lookupToken, unlockKeyring} from './lib/platform/secret.j
 import {HomeBarIndicator} from './ui/indicator.js';
 import {HomeBarQuickSettings} from './ui/quickToggle.js';
 import {Media} from './lib/media.js';
-import {friendlyName} from './lib/core/entities.js';
+import {friendlyName, uniqueNames} from './lib/core/entities.js';
+import {playerNames} from './lib/core/mpris.js';
 import {_, format} from './lib/core/i18n.js';
 import {applyLanguage, resetLanguage} from './lib/platform/language.js';
 
@@ -108,8 +109,16 @@ export default class HomeBarExtension extends Extension {
             getStates: () => this._indicator.states,
             baseUrl: this._settings.get_string('server-url'),
             getToken: () => token,
-            deviceName: id => this._rooms.find(r => r.players.includes(id))?.name ??
-                friendlyName(this._indicator.states.get(id), id),
+            names: id => {
+                const room = this._rooms.find(r => r.players.includes(id));
+                return playerNames({
+                    // eindeutig, auch wenn zwei Player gleich heißen (wie im Menü)
+                    playerName: uniqueNames(this._ma.playerIds, this._indicator.states).get(id) ??
+                        friendlyName(this._indicator.states.get(id), id),
+                    roomName: room?.name,
+                    playersInRoom: room?.players.length ?? 1,
+                });
+            },
             onCoverLoaded: () => this._indicator?.refreshPlayers(),
             onRaise: () => this._indicator?.menu.open(),
             exportMpris: this._settings.get_boolean('mpris-export'),

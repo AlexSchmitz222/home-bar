@@ -5,23 +5,23 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: extension/extension.js:71
+#: extension/extension.js:72
 msgid "Waiting for keyring …"
 msgstr ""
 
-#: extension/extension.js:103 extension/ui/indicator.js:47
+#: extension/extension.js:104 extension/ui/indicator.js:47
 msgid "Connecting …"
 msgstr ""
 
-#: extension/extension.js:125
+#: extension/extension.js:134
 msgid "Connection lost …"
 msgstr ""
 
-#: extension/extension.js:145
+#: extension/extension.js:154
 msgid "Loading data …"
 msgstr ""
 
-#: extension/extension.js:169
+#: extension/extension.js:178
 #, c-format
 msgid "Loading failed: %s"
 msgstr ""
@@ -471,60 +471,60 @@ msgstr ""
 msgid "Light %s"
 msgstr ""
 
-#: extension/ui/indicator.js:237
+#: extension/ui/indicator.js:238
 msgid "Choose favorites in the preferences"
 msgstr ""
 
-#: extension/ui/indicator.js:287
+#: extension/ui/indicator.js:288
 msgid "No Music Assistant players found"
 msgstr ""
 
-#: extension/ui/indicator.js:339
+#: extension/ui/indicator.js:340
 msgid "Previous"
 msgstr ""
 
-#: extension/ui/indicator.js:340 extension/ui/quickToggle.js:150
+#: extension/ui/indicator.js:341 extension/ui/quickToggle.js:151
 msgid "Play/Pause"
 msgstr ""
 
-#: extension/ui/indicator.js:341
+#: extension/ui/indicator.js:342
 msgid "Next"
 msgstr ""
 
-#: extension/ui/indicator.js:356 extension/ui/quickToggle.js:83
+#: extension/ui/indicator.js:357 extension/ui/quickToggle.js:84
 msgid "Volume"
 msgstr ""
 
-#: extension/ui/indicator.js:376
+#: extension/ui/indicator.js:377
 msgid "Play together with"
 msgstr ""
 
-#: extension/ui/indicator.js:441 extension/ui/indicator.js:507
+#: extension/ui/indicator.js:443 extension/ui/indicator.js:509
 msgid "Music, radio, audiobooks, podcasts …"
 msgstr ""
 
-#: extension/ui/indicator.js:506
+#: extension/ui/indicator.js:508
 #, c-format
 msgid "Search & play on %s …"
 msgstr ""
 
-#: extension/ui/indicator.js:516
+#: extension/ui/indicator.js:518
 msgid "Searching …"
 msgstr ""
 
-#: extension/ui/indicator.js:521
+#: extension/ui/indicator.js:523
 msgid "Nothing found"
 msgstr ""
 
-#: extension/ui/indicator.js:548
+#: extension/ui/indicator.js:550
 #, c-format
 msgid "Error: %s"
 msgstr ""
 
-#: extension/ui/quickToggle.js:89
+#: extension/ui/quickToggle.js:90
 msgid "Scenes"
 msgstr ""
 
-#: extension/ui/quickToggle.js:100
+#: extension/ui/quickToggle.js:101
 msgid "Home Bar Preferences"
 msgstr ""
