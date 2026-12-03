@@ -18,7 +18,7 @@ import {_, format, ngettext} from '../core/i18n.js';
 import {loadSnapshot, snapshotSummary} from '../core/home.js';
 import {findEntryId, findPlayers} from '../core/musicAssistant.js';
 import {createConnection, schedule} from './glib.js';
-import {LANGUAGE_NAMES} from './language.js';
+import {LANGUAGE_NAMES, applyLanguage, availableLanguages} from './language.js';
 import {lookupToken, storeToken, clearToken} from './secret.js';
 
 // ---------------------------------------------------------------- Helpers
@@ -108,8 +108,13 @@ function dynamicRows(page, group, settings, key, build) {
 
 // ---------------------------------------------------------------- Window
 
-/** languages: selectable language codes (gnome/language.js → availableLanguages), source language first. */
-export function buildPreferences(window, settings, languages = ['en']) {
+/**
+ * Fills a preferences window for `ext` (ExtensionPreferences or a stand-in with path,
+ * metadata, gettext and ngettext) with the given settings, in the chosen language.
+ */
+export function buildPreferences(window, settings, ext) {
+    applyLanguage(ext, settings.get_string('language'));
+    const languages = availableLanguages(ext);
     window.search_enabled = false;
     const toast = title => window.add_toast?.(new Adw.Toast({title}));
 

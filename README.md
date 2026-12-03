@@ -121,8 +121,8 @@ extension/              exactly what goes into the ZIP
     prefsUi.js              preferences window (no resource:/// imports, testable)
   schemas/                GSettings schema
 po/                     translations (de.po) and template (.pot)
-tests/                  core.test.mjs (node), gnome/prefs_smoke.js (gjs)
-tools/                  build.sh, i18n.py, devshell.sh (isolated test shell), screenshot.js
+tests/                  core.test.mjs (node), gnome/prefs_smoke.js + prefs_rows.js (gjs)
+tools/                  build.sh, i18n.py, check_conventions.py, devshell.sh (isolated test shell), screenshot.js
 releases/               release ZIPs
 ```
 

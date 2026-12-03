@@ -18,7 +18,7 @@ const gjsGlobals = {
 };
 
 export default [
-    {ignores: ['node_modules/', 'dist/', 'docs/']},
+    {ignores: ['node_modules/', 'dist/']},
     js.configs.recommended,
     {
         files: ['**/*.js', '**/*.mjs'],
@@ -61,7 +61,7 @@ export default [
         },
     },
     {
-        files: ['tests/**/*.mjs', 'tools/**/*.mjs', 'eslint.config.js'],
+        files: ['tests/**/*.mjs', 'eslint.config.js'],
         languageOptions: {globals: globals.node},
     },
 ];

@@ -8,5 +8,5 @@
   "settings-schema": "org.gnome.shell.extensions.home-bar",
   "gettext-domain": "home-bar@alexschmitz222.github.io",
   "url": "https://github.com/AlexSchmitz222/home-bar",
-  "version-name": "1.5.2"
+  "version-name": "1.5.3"
 }
