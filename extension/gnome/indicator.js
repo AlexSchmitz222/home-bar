@@ -15,6 +15,7 @@ import * as areas from '../core/areas.js';
 import {describeError} from '../core/errors.js';
 import * as ma from '../core/musicAssistant.js';
 import {switchItem, syncSwitch} from './switchItem.js';
+import {addMenuHeader, headerRow} from './settingsButton.js';
 import {_, format} from '../core/i18n.js';
 
 const TYPE_ICONS = {
@@ -29,7 +30,7 @@ const TYPE_ICONS = {
 
 export const HomeBarIndicator = GObject.registerClass(
 class HomeBarIndicator extends PanelMenu.Button {
-    _init(settings, ha, musicAssistant) {
+    _init(settings, ha, musicAssistant, openPreferences) {
         super._init(0.0, 'Home Bar');
         this._settings = settings;
         this._ha = ha;
@@ -43,6 +44,12 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._loaded = false;
 
         this.add_child(new St.Icon({icon_name: 'user-home-symbolic', style_class: 'system-status-icon'}));
+
+        // name and settings button at the top
+        addMenuHeader(this.menu, headerRow('home-bar', 'Home Bar', () => {
+            this.menu.close();
+            openPreferences();
+        }));
 
         this._status = new PopupMenu.PopupMenuItem(_('Connecting …'), {reactive: false});
         this._status.label.clutter_text.line_wrap = true;

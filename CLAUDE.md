@@ -120,4 +120,7 @@ run `tools/build.sh release`, commit as `Release <version>`, tag `v<version>`.
 6. ~~Cover art~~ – done (v8): `core/cover.js` (token only to the HA host), `gnome/covers.js`.
 7. ~~MPRIS export~~ – done (v8): `core/mpris.js`, `gnome/mpris.js`, `gnome/media.js`.
 8. ~~Actions for Quick Actions~~ – done (1.6.0): `core/actions.js`, `gnome/actions.js`.
-9. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.
+9. ~~Header with name and gear, logo~~ – done (1.7.0): `gnome/settingsButton.js` is the same
+   file in all of the author's extensions (not synced; change all at once), rules in the
+   global CLAUDE.md; logo `docs/logo.svg` from Material Design Icons (Apache-2.0).
+10. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.

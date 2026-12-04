@@ -25,3 +25,27 @@
     background-color: -st-accent-color;
     color: -st-accent-fg-color;
 }
+
+/* Header (name and settings button): the same in all of the author's extensions */
+.home-bar-header {
+  padding: 4px 6px 6px 12px;
+}
+
+.home-bar-header-title {
+  font-weight: bold;
+}
+
+.home-bar-settings-button {
+  padding: 4px;
+  border-radius: 99px;
+}
+
+.home-bar-settings-button:hover,
+.home-bar-settings-button:focus {
+  background-color: rgba(127, 127, 127, 0.2);
+}
+
+.home-bar-settings-button StIcon {
+  icon-size: 14px;
+  color: rgba(127, 127, 127, 1);
+}

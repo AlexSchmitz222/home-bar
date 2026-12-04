@@ -262,98 +262,98 @@ msgstr "Music Assistant ist in Home Assistant nicht eingerichtet (Einstellungen 
 msgid "Music Assistant not set up in Home Assistant"
 msgstr "Music Assistant in Home Assistant nicht eingerichtet"
 
-#: extension/extension.js:72
+#: extension/extension.js:85
 msgid "Waiting for keyring …"
 msgstr "Warte auf Schlüsselbund …"
 
-#: extension/extension.js:104 extension/gnome/indicator.js:47
+#: extension/extension.js:117 extension/gnome/indicator.js:59
 msgid "Connecting …"
 msgstr "Verbinde …"
 
-#: extension/extension.js:134
+#: extension/extension.js:147
 msgid "Connection lost …"
 msgstr "Verbindung getrennt …"
 
-#: extension/extension.js:154
+#: extension/extension.js:167
 msgid "Loading data …"
 msgstr "Lade Daten …"
 
-#: extension/extension.js:178
+#: extension/extension.js:192
 #, c-format
 msgid "Loading failed: %s"
 msgstr "Fehler beim Laden: %s"
 
-#: extension/gnome/indicator.js:50
+#: extension/gnome/indicator.js:62
 msgid "Unlock keyring …"
 msgstr "Schlüsselbund entsperren …"
 
-#: extension/gnome/indicator.js:55 extension/gnome/prefsUi.js:246
+#: extension/gnome/indicator.js:67 extension/gnome/prefsUi.js:246
 msgid "Rooms"
 msgstr "Räume"
 
-#: extension/gnome/indicator.js:60 extension/gnome/prefsUi.js:327
+#: extension/gnome/indicator.js:72 extension/gnome/prefsUi.js:327
 msgid "Devices"
 msgstr "Geräte"
 
-#: extension/gnome/indicator.js:64
+#: extension/gnome/indicator.js:76
 msgid "Music"
 msgstr "Musik"
 
-#: extension/gnome/indicator.js:69
+#: extension/gnome/indicator.js:81
 msgid "Search"
 msgstr "Suche"
 
-#: extension/gnome/indicator.js:166
+#: extension/gnome/indicator.js:178
 #, c-format
 msgid "Light %s"
 msgstr "Licht %s"
 
-#: extension/gnome/indicator.js:238
+#: extension/gnome/indicator.js:250
 msgid "Choose favorites in the preferences"
 msgstr "Favoriten in den Einstellungen festlegen"
 
-#: extension/gnome/indicator.js:288
+#: extension/gnome/indicator.js:300
 msgid "No Music Assistant players found"
 msgstr "Keine Music-Assistant-Player gefunden"
 
-#: extension/gnome/indicator.js:340
+#: extension/gnome/indicator.js:352
 msgid "Previous"
 msgstr "Zurück"
 
-#: extension/gnome/indicator.js:341 extension/gnome/quickToggle.js:151
+#: extension/gnome/indicator.js:353 extension/gnome/quickToggle.js:154
 msgid "Play/Pause"
 msgstr "Abspielen/Pause"
 
-#: extension/gnome/indicator.js:342
+#: extension/gnome/indicator.js:354
 msgid "Next"
 msgstr "Weiter"
 
-#: extension/gnome/indicator.js:357 extension/gnome/quickToggle.js:84
+#: extension/gnome/indicator.js:369 extension/gnome/quickToggle.js:90
 msgid "Volume"
 msgstr "Lautstärke"
 
-#: extension/gnome/indicator.js:377
+#: extension/gnome/indicator.js:389
 msgid "Play together with"
 msgstr "Zusammen abspielen mit"
 
-#: extension/gnome/indicator.js:443 extension/gnome/indicator.js:509
+#: extension/gnome/indicator.js:455 extension/gnome/indicator.js:521
 msgid "Music, radio, audiobooks, podcasts …"
 msgstr "Musik, Radio, Hörbücher, Podcasts …"
 
-#: extension/gnome/indicator.js:508
+#: extension/gnome/indicator.js:520
 #, c-format
 msgid "Search & play on %s …"
 msgstr "Suchen & abspielen auf %s …"
 
-#: extension/gnome/indicator.js:518
+#: extension/gnome/indicator.js:530
 msgid "Searching …"
 msgstr "Suche …"
 
-#: extension/gnome/indicator.js:523
+#: extension/gnome/indicator.js:535
 msgid "Nothing found"
 msgstr "Nichts gefunden"
 
-#: extension/gnome/indicator.js:550
+#: extension/gnome/indicator.js:562
 #, c-format
 msgid "Error: %s"
 msgstr "Fehler: %s"
@@ -557,10 +557,10 @@ msgstr "Musiksuche"
 msgid "Results per media type"
 msgstr "Treffer pro Medientyp"
 
-#: extension/gnome/quickToggle.js:90
+#: extension/gnome/quickToggle.js:96
 msgid "Scenes"
 msgstr "Szenen"
 
-#: extension/gnome/quickToggle.js:101
-msgid "Home Bar Preferences"
-msgstr "Home-Bar-Einstellungen"
+#: extension/gnome/settingsButton.js:19
+msgid "Settings"
+msgstr "Einstellungen"

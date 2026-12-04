@@ -6,6 +6,7 @@
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
@@ -14,6 +15,7 @@ import * as entities from '../core/entities.js';
 import * as areas from '../core/areas.js';
 import {schedule} from './glib.js';
 import {switchItem, syncSwitch} from './switchItem.js';
+import {addToQuickMenuHeader, settingsButton} from './settingsButton.js';
 import {_} from '../core/i18n.js';
 
 const ICON = 'display-brightness-symbolic';
@@ -30,6 +32,10 @@ class RoomToggle extends QuickMenuToggle {
         this._room = null;
         this._lightItems = new Map(); // entity_id → PopupSwitchMenuItem
         this._players = new Map();    // entity_id → {label, slider, playBtn, cancel, updating}
+        addToQuickMenuHeader(this.menu, settingsButton('home-bar', () => {
+            Main.panel.closeQuickSettings();
+            this._openPreferences();
+        }));
 
         this.connect('clicked', () => {
             if (!this._room)
@@ -64,7 +70,7 @@ class RoomToggle extends QuickMenuToggle {
             return;
 
         this.title = room.name;
-        this.menu.setHeader(ICON, room.name, '');
+        this.menu.setHeader(ICON, 'Home Bar', room.name);
         const states = this._getStates();
 
         // Single lights only if there is more than one – otherwise the toggle is enough
@@ -97,9 +103,6 @@ class RoomToggle extends QuickMenuToggle {
             }
         }
 
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction(_('Home Bar Preferences'), () => this._openPreferences());
-
         this._sync();
         for (const id of this._players.keys())
             this._updatePlayer(id);
@@ -126,7 +129,8 @@ class RoomToggle extends QuickMenuToggle {
         const {checked, subtitle} = areas.quickToggleState(this._room, states);
         this.checked = checked;
         this.subtitle = subtitle;
-        this.menu.setHeader(ICON, this._room.name, subtitle);
+        // header: the extension's name, as in all of its menus; below it the room
+        this.menu.setHeader(ICON, 'Home Bar', subtitle ? `${this._room.name} – ${subtitle}` : this._room.name);
         for (const [id, item] of this._lightItems)
             item.setSensitive(!entities.isUnavailable(states.get(id)));
     }

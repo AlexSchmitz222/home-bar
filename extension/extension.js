@@ -71,7 +71,7 @@ export default class HomeBarExtension extends Extension {
         // does not look like a silent “Connecting …”.
         this._ha = createConnection(this._settings.get_string('server-url'));
         this._ma = new MusicAssistant(this._ha);
-        this._indicator = new HomeBarIndicator(this._settings, this._ha, this._ma);
+        this._indicator = new HomeBarIndicator(this._settings, this._ha, this._ma, () => this.openPreferences());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
         this._rooms = [];
         this._quick = new HomeBarQuickSettings({

@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="" width="96" align="right">
+
 # Home Bar 🏠
 
 Home Assistant and Music Assistant in the GNOME top bar: switch lights, trigger scenes,
@@ -58,6 +60,8 @@ In the preferences, enter the URL of your Home Assistant server and a token, the
 “Test connection”. Create the token in Home Assistant under Profile → Security →
 *Long-lived access tokens*. Rooms and Music Assistant players need a token with admin
 rights (registry access); without them, favorites and status still work.
+
+The gear in the header of the menu (and of the Quick Settings menu) opens the preferences.
 
 After that, everything is chosen from lists: favorites and hidden rooms on the “Menu”
 page, the Quick Settings room, and the player for search results directly in the menu.
@@ -149,3 +153,5 @@ deletes everything again).
 ## License
 
 GPL-2.0-or-later, see [LICENSE](LICENSE).
+
+The logo (`docs/logo.svg`) uses the icon "home-automation" from [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache-2.0.

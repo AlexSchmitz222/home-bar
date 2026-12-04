@@ -9,6 +9,19 @@ numbered with SemVer.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-04
+
+### Added
+
+- The panel menu starts with a header: "Home Bar" on the left, the settings button (gear) on
+  the right – the same in all of the author's extensions. Before, the panel menu had no way
+  to the preferences.
+- Logo (`docs/logo.svg`) from Material Design Icons by Pictogrammers.
+
+### Changed
+
+- The Quick Settings menu is titled "Home Bar" (the room is in the subtitle) and has the gear
+  at the right of its header instead of the "Home Bar Preferences" entry.
 ## [1.6.0] - 2026-12-04
 
 ### Added
