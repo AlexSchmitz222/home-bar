@@ -5,6 +5,40 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: extension/core/actions.js:31
+msgid "Show the Home Bar menu"
+msgstr ""
+
+#: extension/core/actions.js:41
+#, c-format
+msgid "Lights in %s on or off"
+msgstr ""
+
+#: extension/core/actions.js:42
+#, c-format
+msgid "Brightness in %s"
+msgstr ""
+
+#: extension/core/actions.js:45 extension/core/actions.js:52
+#, c-format
+msgid "Scene %s"
+msgstr ""
+
+#: extension/core/actions.js:54
+#, c-format
+msgid "Run %s"
+msgstr ""
+
+#: extension/core/actions.js:56
+#, c-format
+msgid "%s on or off"
+msgstr ""
+
+#: extension/core/actions.js:58
+#, c-format
+msgid "Brightness of %s"
+msgstr ""
+
 #: extension/core/areas.js:81
 msgid "Light unreachable"
 msgstr ""

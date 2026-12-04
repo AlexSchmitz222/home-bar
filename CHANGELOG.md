@@ -9,6 +9,16 @@ numbered with SemVer.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
+### Added
+
+- Actions for other extensions over D-Bus (`io.github.alexschmitz222.Actions1`, provider
+  `HomeBar`), e.g. for keyboard shortcuts and swipes in Quick Actions: show the menu, lights
+  of a room on or off, brightness of a room, favorite lights, switches and helpers on or off,
+  brightness of favorite lights, scenes (of visible rooms and favorites) and favorite scripts.
+  Brightness along a swipe is sent in whole percent steps at most every 150 ms.
+
 ## [1.5.3] - 2026-12-03
 
 ### Changed
@@ -119,7 +129,8 @@ numbered with SemVer.
 - First release: connection to Home Assistant over WebSocket, token in the keyring,
   rooms, favorite devices, Music Assistant players and search.
 
-[Unreleased]: https://github.com/AlexSchmitz222/home-bar/compare/v1.5.3...HEAD
+[Unreleased]: https://github.com/AlexSchmitz222/home-bar/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/AlexSchmitz222/home-bar/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/AlexSchmitz222/home-bar/releases/tag/v1.5.3
 [1.5.2]: https://github.com/AlexSchmitz222/home-bar/releases/tag/v1.5.2
 [1.5.1]: https://github.com/AlexSchmitz222/home-bar/releases/tag/v1.5.1

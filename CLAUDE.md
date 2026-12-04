@@ -71,6 +71,15 @@ The existing HA extensions were hard to set up or awkward to use. So every chang
   with `DeviceName` (s) and `Remote` (b). The contract is in media-deck's `HACKING.md`
   (“Other sources”). Rules in `core/mpris.js`, D-Bus export in `gnome/mpris.js`.
 
+- Actions for other extensions (Quick Actions shortcuts and swipes): `core/actions.js` decides
+  which actions exist and which HA service each calls (ids stay stable: `open-menu`,
+  `room:<area>`, `room-brightness:<area>`, `toggle:<entity>`, `brightness:<entity>`,
+  `run:<entity>`); `gnome/actions.js` exports `io.github.alexschmitz222.Actions1` as provider
+  `HomeBar` on `/io/github/alexschmitz222/Actions/HomeBar` (contract: quick-actions'
+  `HACKING.md` "Actions1"; the same generic file is used in all extensions). The service lives
+  for the whole `enable()`, independent of `_restart()`; it emits `ActionsChanged` after
+  loading and when favorites or hidden rooms change. No direct JS coupling to Quick Actions.
+
 ## Testing
 
 ```bash
@@ -110,4 +119,5 @@ run `tools/build.sh release`, commit as `Release <version>`, tag `v<version>`.
 5. ~~Target player for the search~~ – done (v7): `search-target` (empty = automatic).
 6. ~~Cover art~~ – done (v8): `core/cover.js` (token only to the HA host), `gnome/covers.js`.
 7. ~~MPRIS export~~ – done (v8): `core/mpris.js`, `gnome/mpris.js`, `gnome/media.js`.
-8. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.
+8. ~~Actions for Quick Actions~~ – done (1.6.0): `core/actions.js`, `gnome/actions.js`.
+9. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.

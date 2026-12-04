@@ -7,6 +7,40 @@ msgstr ""
 "Language: de\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: extension/core/actions.js:31
+msgid "Show the Home Bar menu"
+msgstr "Home-Bar-Menü anzeigen"
+
+#: extension/core/actions.js:41
+#, c-format
+msgid "Lights in %s on or off"
+msgstr "Licht in %s an oder aus"
+
+#: extension/core/actions.js:42
+#, c-format
+msgid "Brightness in %s"
+msgstr "Helligkeit in %s"
+
+#: extension/core/actions.js:45 extension/core/actions.js:52
+#, c-format
+msgid "Scene %s"
+msgstr "Szene %s"
+
+#: extension/core/actions.js:54
+#, c-format
+msgid "Run %s"
+msgstr "%s ausführen"
+
+#: extension/core/actions.js:56
+#, c-format
+msgid "%s on or off"
+msgstr "%s an oder aus"
+
+#: extension/core/actions.js:58
+#, c-format
+msgid "Brightness of %s"
+msgstr "Helligkeit von %s"
+
 #: extension/core/areas.js:81
 msgid "Light unreachable"
 msgstr "Licht nicht erreichbar"

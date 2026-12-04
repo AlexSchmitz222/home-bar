@@ -24,6 +24,8 @@ read sensors and control every speaker in the house – without a browser tab.
   the one that is playing.
 - **Live:** changes arrive instantly over WebSocket, with automatic reconnect.
 - **Secure:** the token is stored in the GNOME keyring, not in plain text.
+- **Shortcuts and swipes:** with [Quick Actions](https://github.com/AlexSchmitz222/quick-actions), keyboard shortcuts and touchpad swipes can switch
+  rooms and favorites, dim lights, start scenes and scripts or open the menu.
 - **Languages:** English and German, selectable in the preferences (default: system language).
 
 ## Installation

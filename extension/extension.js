@@ -20,6 +20,11 @@ import {friendlyName, uniqueNames} from './core/entities.js';
 import {playerNames} from './core/mpris.js';
 import {_, format} from './core/i18n.js';
 import {applyLanguage, resetLanguage} from './gnome/language.js';
+import {ActionsService} from './gnome/actions.js';
+import {OPEN_MENU, PROVIDER, PercentSteps, activateCall, brightnessCall, brightnessTargets, homeActions} from './core/actions.js';
+
+/** Brightness changes from a swipe are sent to Home Assistant at most this often. */
+const BRIGHTNESS_INTERVAL_MS = 150;
 
 export default class HomeBarExtension extends Extension {
     enable() {
@@ -29,8 +34,14 @@ export default class HomeBarExtension extends Extension {
         this._settingsIds = [
             this._settings.connect('changed::server-url', () => this._restart()),
             this._settings.connect('changed::token-serial', () => this._restart()),
-            this._settings.connect('changed::favorite-entities', () => this._indicator?.renderDevices()),
-            this._settings.connect('changed::hidden-areas', () => this._indicator?.renderAll()),
+            this._settings.connect('changed::favorite-entities', () => {
+                this._indicator?.renderDevices();
+                this._actions?.changed();
+            }),
+            this._settings.connect('changed::hidden-areas', () => {
+                this._indicator?.renderAll();
+                this._actions?.changed();
+            }),
             this._settings.connect('changed::quick-room', () => this._renderQuickRoom()),
             this._settings.connect('changed::mpris-export', () => this._restart()),
             // All texts are created while building – rebuilding translates everything
@@ -39,6 +50,7 @@ export default class HomeBarExtension extends Extension {
                 this._restart();
             }),
         ];
+        this._startActions();
         this._start();
     }
 
@@ -46,6 +58,7 @@ export default class HomeBarExtension extends Extension {
         for (const id of this._settingsIds ?? [])
             this._settings.disconnect(id);
         this._settingsIds = null;
+        this._stopActions();
         this._stop();
         this._settings = null;
         resetLanguage();
@@ -164,6 +177,7 @@ export default class HomeBarExtension extends Extension {
                 this._debugSummary(snap, rooms);
             this._indicator.setData(snap.states, rooms);
             this._rooms = rooms;
+            this._actions?.changed();
             this._renderQuickRoom();
             this._media?.setPlayers(this._ma.playerIds);
             this._indicator.setStatus(snap.warnings.join('\n') || null);
@@ -177,6 +191,77 @@ export default class HomeBarExtension extends Extension {
             console.error('Home Bar: loading failed:', e);
             this._indicator.setStatus(format(_('Loading failed: %s'), describeError(e)));
         }
+    }
+
+    // ---- actions for other extensions (Quick Actions shortcuts and swipes, see core/actions.js)
+
+    _startActions() {
+        this._brightness = new Map();   // action id → {steps, pending, timer}
+        try {
+            this._actions = new ActionsService(PROVIDER, {
+                list: () => homeActions({
+                    ...this._home(),
+                    favorites: this._settings.get_strv('favorite-entities'),
+                    hiddenAreas: this._settings.get_strv('hidden-areas'),
+                }),
+                activate: id => this._activateAction(id),
+                adjust: (id, delta) => this._adjustAction(id, delta),
+            });
+        } catch (e) {
+            console.warn(`Home Bar: actions for other extensions are not available: ${e.message}`);
+            this._actions = null;
+        }
+    }
+
+    _stopActions() {
+        for (const entry of this._brightness?.values() ?? [])
+            entry.cancel?.();
+        this._brightness = null;
+        this._actions?.destroy();
+        this._actions = null;
+    }
+
+    _home() {
+        return {rooms: this._rooms ?? [], states: this._indicator?.states ?? new Map()};
+    }
+
+    _send({domain, service, target, data}) {
+        this._ha.callService(domain, service, {target, data}).catch(e => this._indicator?.notifyError(e));
+    }
+
+    _activateAction(id) {
+        if (id === OPEN_MENU) {
+            this._indicator?.menu.toggle();
+            return Boolean(this._indicator);
+        }
+        const call = activateCall(id, this._home());
+        if (!call || !this._ha?.ready)
+            return false;
+        this._send(call);
+        return true;
+    }
+
+    /** Brightness along a swipe: whole percent steps, sent at most every BRIGHTNESS_INTERVAL_MS. */
+    _adjustAction(id, delta) {
+        if (!brightnessTargets(id, this._home()) || !this._ha?.ready)
+            return false;
+        if (delta === 0)
+            return true;
+        let entry = this._brightness.get(id);
+        if (!entry) {
+            entry = {steps: new PercentSteps(), pending: 0, cancel: null};
+            this._brightness.set(id, entry);
+        }
+        entry.pending += delta;
+        entry.cancel ??= schedule(BRIGHTNESS_INTERVAL_MS, () => {
+            entry.cancel = null;
+            const percent = entry.steps.add(entry.pending);
+            entry.pending = 0;
+            const lights = brightnessTargets(id, this._home());
+            if (percent !== 0 && lights && this._ha?.ready)
+                this._send(brightnessCall(lights, percent));
+        });
+        return true;
     }
 
     // Only with HOME_BAR_DEBUG (tools/devshell.sh): summary without token or content
