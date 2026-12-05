@@ -34,6 +34,26 @@
       <default>5</default>
       <summary>Search results per media type</summary>
     </key>
+    <key name="notifications" type="b">
+      <default>false</default>
+      <summary>Receive notifications from Home Assistant (registers this computer as a Mobile App device)</summary>
+    </key>
+    <key name="notifications-device-name" type="s">
+      <default>''</default>
+      <summary>Name of this computer in Home Assistant; empty = host name</summary>
+    </key>
+    <key name="notifications-device-id" type="s">
+      <default>''</default>
+      <summary>Device id of the registration (generated once)</summary>
+    </key>
+    <key name="notifications-registered" type="s">
+      <default>''</default>
+      <summary>Device details last sent to Home Assistant (internal)</summary>
+    </key>
+    <key name="notifications-status" type="s">
+      <default>''</default>
+      <summary>State of the notification channel, written by the extension: '' (off or not connected), 'ok' or an error</summary>
+    </key>
     <key name="token-serial" type="i">
       <default>0</default>
       <summary>Raised when the token in the keyring changed (triggers a reconnect)</summary>

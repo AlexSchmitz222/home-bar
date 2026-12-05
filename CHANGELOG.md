@@ -9,6 +9,22 @@ numbered with SemVer.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-05
+
+### Added
+
+- Notifications from Home Assistant: switched on in the preferences, Home Bar registers this
+  computer as a Mobile App device (like the companion apps) and receives notifications over
+  its existing WebSocket connection ("local push", no cloud). Automations send them with
+  `notify.mobile_app_<name>`. Supported: title and message, buttons (event
+  `mobile_app_notification_action`, `URI` buttons open a link), replacing and removing by
+  `tag` (`clear_notification`), an image, a link opened on click, importance and sticky
+  notifications; dismissing fires `mobile_app_notification_cleared`. The preferences show
+  the action to use, the state and send a test notification. If the device is deleted in
+  Home Assistant, Home Bar registers again by itself.
+- `tools/fake-ha.js`: a small stand-in Home Assistant for trying notifications in the test
+  shell.
+
 ## [1.8.0] - 2026-12-05
 
 ### Changed

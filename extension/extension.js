@@ -2,6 +2,7 @@
 //
 // Lifecycle of the GNOME Shell extension: get the token, connect, build the menu.
 // Logic lives in core/ (desktop-neutral), platform access and UI in gnome/.
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -16,6 +17,7 @@ import {keyringLocked, lookupToken, unlockKeyring} from './gnome/secret.js';
 import {HomeBarIndicator} from './gnome/indicator.js';
 import {HomeBarQuickSettings} from './gnome/quickToggle.js';
 import {Media} from './gnome/media.js';
+import {HomeNotifications} from './gnome/notifications.js';
 import {friendlyName, uniqueNames} from './core/entities.js';
 import {playerNames} from './core/mpris.js';
 import {_, format} from './core/i18n.js';
@@ -140,6 +142,16 @@ export default class HomeBarExtension extends Extension {
             exportMpris: this._settings.get_boolean('mpris-export'),
         });
         this._indicator.coverFor = state => this._media?.cover(state) ?? null;
+
+        // Notifications from Home Assistant (Mobile App device with local push)
+        this._notifications = new HomeNotifications({
+            ha: this._ha,
+            settings: this._settings,
+            baseUrl: this._settings.get_string('server-url'),
+            getToken: () => token,
+            appVersion: this.metadata['version-name'] ?? '0',
+            logo: new Gio.FileIcon({file: this.dir.get_child('icons').get_child('logo.svg')}),
+        });
 
         this._ha.on('ready', () => this._load(generation));
         this._ha.on('state-changed', data => {
@@ -309,6 +321,8 @@ export default class HomeBarExtension extends Extension {
         this._generation++;
         this._cancelRetry?.();
         this._cancelRetry = null;
+        this._notifications?.destroy();
+        this._notifications = null;
         this._ha?.offAll();
         this._ha?.stop();
         this._media?.destroy();

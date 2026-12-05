@@ -80,6 +80,22 @@ The existing HA extensions were hard to set up or awkward to use. So every chang
   for the whole `enable()`, independent of `_restart()`; it emits `ActionsChanged` after
   loading and when favorites or hidden rooms change. No direct JS coupling to Quick Actions.
 
+- Notifications from Home Assistant (since 1.9.0): Home Bar registers as a **Mobile App**
+  device (`POST /api/mobile_app/registrations`, app id `io.github.alexschmitz222.HomeBar`,
+  `app_data.push_websocket_channel: true`, no encryption) and opens
+  `mobile_app/push_notification_channel` with `support_confirm` after every `ready` (a
+  subscription via `HAConnection.subscribe()`). Every message must be confirmed
+  (`mobile_app/push_notification_confirm`) within 10 s, otherwise HA drops the channel.
+  Buttons/dismissing go back as `fire_event` over the device webhook (HTTP, no token);
+  name/version changes as `update_registration`. The webhook id is a secret (keyring,
+  `gnome/secret.js`); the device id is generated once (`notifications-device-id`). Channel
+  error `not_found`/`unauthorized` or webhook 410/404 → register again (same device id:
+  HA updates its entry). The extension writes `notifications-status` ('' / 'ok' / error
+  text) for the preferences. Rules: `core/notifications.js`; adapter
+  `gnome/notifications.js`; protocol checked against HA's `mobile_app` sources
+  (websocket_api.py, push_notification.py, http_api.py, notify.py, webhook.py).
+  Try it with `tools/fake-ha.js` in the devshell.
+
 ## Testing
 
 ```bash
@@ -125,4 +141,5 @@ run `tools/build.sh release`, commit as `Release <version>`, tag `v<version>`.
    global CLAUDE.md; logo `docs/logo.svg` from Material Design Icons (Apache-2.0).
 10. ~~Pictogrammers icons, uniform preferences~~ – done (1.8.0): bundled MDI icons via
     `gnome/icons.js`, preferences frame `gnome/prefsCommon.js` (shared files, global CLAUDE.md).
-11. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.
+11. ~~Notifications from Home Assistant~~ – done (1.9.0): Mobile App device with local push.
+12. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.

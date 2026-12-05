@@ -52,6 +52,7 @@ export class HAConnection extends Emitter {
         this._socket = null;
         this._nextId = 1;
         this._pending = new Map();
+        this._subscriptions = new Map();   // request id → handler of its events
         this._cancelReconnect = null;
         this._attempt = 0;
         this._stopped = true;
@@ -142,14 +143,20 @@ export class HAConnection extends Emitter {
                 return;
             this._pending.delete(msg.id);
             p.cancelTimeout();
-            if (msg.success)
+            if (msg.success) {
                 p.resolve(msg.result);
-            else
-                p.reject(new Error(msg.error?.message ?? _('Unknown error from Home Assistant')));
+            } else {
+                this._subscriptions.delete(msg.id);
+                const error = new Error(msg.error?.message ?? _('Unknown error from Home Assistant'));
+                error.code = msg.error?.code ?? null;
+                p.reject(error);
+            }
             break;
         }
         case 'event':
-            if (msg.event?.event_type === 'state_changed')
+            if (this._subscriptions.has(msg.id))
+                this._subscriptions.get(msg.id)(msg.event);
+            else if (msg.event?.event_type === 'state_changed')
                 this.emit('state-changed', msg.event.data);
             break;
         }
@@ -168,6 +175,7 @@ export class HAConnection extends Emitter {
             p.reject(new Error(reason));
         }
         this._pending.clear();
+        this._subscriptions.clear();   // they end with the connection; subscribe again on 'ready'
         if (wasReady)
             this.emit('disconnected');
     }
@@ -187,18 +195,36 @@ export class HAConnection extends Emitter {
         });
     }
 
-    request(payload, timeoutMs = REQUEST_TIMEOUT_MS) {
+    request(payload, timeoutMs = REQUEST_TIMEOUT_MS, onEvent = null) {
         if (!this._socket || !this.ready)
             return Promise.reject(new Error(_('Not connected')));
         const id = this._nextId++;
+        if (onEvent)
+            this._subscriptions.set(id, onEvent);
         return new Promise((resolve, reject) => {
             const cancelTimeout = this._schedule(timeoutMs, () => {
+                this._subscriptions.delete(id);
                 if (this._pending.delete(id))
                     reject(new Error(_('Timeout – Home Assistant is not responding')));
             });
             this._pending.set(id, {resolve, reject, cancelTimeout});
             this._send({...payload, id});
         });
+    }
+
+    /**
+     * A command that answers with events (e.g. a push channel): onEvent(event) for each.
+     * Resolves with unsubscribe() once Home Assistant accepted it; rejects with an Error
+     * carrying `code` (Home Assistant's error code). Ends with the connection.
+     */
+    async subscribe(payload, onEvent) {
+        const id = this._nextId;   // request() takes this id synchronously
+        await this.request(payload, REQUEST_TIMEOUT_MS, onEvent);
+        return () => {
+            if (!this._subscriptions.delete(id) || !this.ready)
+                return;
+            this.request({type: 'unsubscribe_events', subscription: id}).catch(() => {});
+        };
     }
 
     // --- Convenience -----------------------------------------------------

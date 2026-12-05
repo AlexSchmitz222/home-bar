@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Platform adapter (GLib/Soup) for the core: WebSocket and timers.
+// Platform adapter (GLib/Soup) for the core: WebSocket, HTTP (JSON) and timers.
 // Used by the shell extension and the preferences alike; no shell imports.
 // For another desktop or runtime, only this file needs replacing.
 import Gio from 'gi://Gio';
@@ -98,6 +98,45 @@ export function openSocket(url, {onOpen, onMessage, onClose, onFail}) {
             conn = null;
         },
     };
+}
+
+const HTTP_TIMEOUT_S = 20;
+
+/**
+ * POST a JSON body; token: sent as Bearer token if given (only to the HA server).
+ * → Promise<{status, json}> (json: null if the answer is not JSON). Rejects on network errors.
+ */
+export function postJson(url, body, token = null) {
+    let msg = null;
+    try {
+        msg = Soup.Message.new('POST', url);
+    } catch {
+        // invalid URL, handled below
+    }
+    if (!msg)
+        return Promise.reject(new Error(`Invalid URL: ${url}`));
+    if (token)
+        msg.request_headers.append('Authorization', `Bearer ${token}`);
+    msg.set_request_body_from_bytes('application/json', new GLib.Bytes(new TextEncoder().encode(JSON.stringify(body))));
+    const session = new Soup.Session({timeout: HTTP_TIMEOUT_S});
+    return new Promise((resolve, reject) => {
+        session.send_and_read_async(msg, GLib.PRIORITY_DEFAULT, null, (s, res) => {
+            let bytes;
+            try {
+                bytes = s.send_and_read_finish(res);
+            } catch (e) {
+                reject(e);
+                return;
+            }
+            let json = null;
+            try {
+                json = JSON.parse(new TextDecoder().decode(bytes.toArray()));
+            } catch {
+                // empty or not JSON
+            }
+            resolve({status: msg.status_code, json});
+        });
+    });
 }
 
 export function createConnection(baseUrl, token = '') {

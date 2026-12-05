@@ -10,9 +10,12 @@ import Soup from 'gi://Soup?version=3.0';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** getToken() returns the current HA token. → {load, evict, close} for core/cover.js */
-export function createCoverLoader(getToken) {
-    const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'home-bar', 'covers']);
+/**
+ * getToken() returns the current HA token; subfolder: own cache folder per user (its
+ * leftovers are deleted at the start). → {load, evict, close} for core/cover.js
+ */
+export function createCoverLoader(getToken, subfolder = 'covers') {
+    const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'home-bar', subfolder]);
     const session = new Soup.Session({timeout: 20});
     const cancellable = new Gio.Cancellable();
 
@@ -83,7 +86,7 @@ export function createCoverLoader(getToken) {
                 throw new Error(`Cover not loadable (${msg.status_code}, ${type})`);
 
             GLib.mkdir_with_parents(dir, 0o700);
-            const ext = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif'}[type] ?? '';
+            const ext = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg'}[type] ?? '';
             const name = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, url, -1) + ext;
             const file = Gio.File.new_for_path(GLib.build_filenamev([dir, name]));
             await write(file, bytes);

@@ -8,6 +8,7 @@
 // of the real Home Assistant data, not typed in as IDs.
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import * as entities from '../core/entities.js';
@@ -18,6 +19,8 @@ import {_, format, ngettext} from '../core/i18n.js';
 import {loadSnapshot, snapshotSummary} from '../core/home.js';
 import {findEntryId, findPlayers} from '../core/musicAssistant.js';
 import {createConnection, schedule} from './glib.js';
+import {deviceName} from './device.js';
+import {notifyService} from '../core/notifications.js';
 import {applyLanguage} from './language.js';
 import {iconName} from './icons.js';
 import {addLanguageGroup, addPage, preparePreferences} from './prefsCommon.js';
@@ -32,6 +35,83 @@ function iconButton(icon, tooltip, onClick) {
     });
     b.connect('clicked', onClick);
     return b;
+}
+
+/**
+ * Notifications from Home Assistant: switch, name of this computer, the action to use in
+ * automations, state (written by the extension) and a test notification.
+ */
+function notificationsGroup(window, settings, toast) {
+    const group = new Adw.PreferencesGroup({
+        title: _('Notifications'),
+        // markup: "&" must be escaped
+        description: GLib.markup_escape_text(_('Home Bar registers this computer as a device in Home Assistant, like the companion app. ' +
+            'Automations can then send notifications to it – they arrive while you are logged in. ' +
+            'To remove the device, delete it in Home Assistant (Settings → Devices & services → Mobile App).'), -1),
+    });
+
+    const enabled = new Adw.SwitchRow({title: _('Notifications from Home Assistant'), subtitle_lines: 0});
+    settings.bind('notifications', enabled, 'active', Gio.SettingsBindFlags.DEFAULT);
+    group.add(enabled);
+
+    const name = new Adw.EntryRow({title: _('Name of this computer in Home Assistant'), show_apply_button: true});
+    name.text = deviceName(settings);
+    name.connect('apply', () => {
+        settings.set_string('notifications-device-name', name.text.trim());
+        name.text = deviceName(settings);
+    });
+    group.add(name);
+
+    const service = new Adw.ActionRow({subtitle: _('Action for automations and scripts'), subtitle_lines: 0});
+    service.add_css_class('property');
+    service.add_suffix(iconButton('edit-copy-symbolic', _('Copy'), () => {
+        window.get_clipboard().set(service.title);
+        toast(_('Copied'));
+    }));
+    const testButton = iconButton('mail-send-symbolic', _('Send a test notification'), async () => {
+        const action = notifyService(deviceName(settings));
+        testButton.sensitive = false;
+        try {
+            const token = await lookupToken();
+            if (!token)
+                throw new Error(_('No token saved'));
+            const conn = createConnection(settings.get_string('server-url'), token);
+            await connectOnce(conn, schedule);
+            try {
+                await conn.callService('notify', action.slice('notify.'.length), {
+                    data: {title: 'Home Bar', message: _('Test notification – notifications from Home Assistant arrive on this computer.')},
+                });
+            } finally {
+                conn.stop();
+            }
+            toast(_('Test notification sent'));
+        } catch (e) {
+            toast(format(_('Sending failed: %s'), describeError(e)));
+        } finally {
+            testButton.sensitive = true;
+        }
+    });
+    service.add_suffix(testButton);
+    group.add(service);
+
+    const sync = () => {
+        const on = settings.get_boolean('notifications');
+        const state = settings.get_string('notifications-status');
+        name.sensitive = on;
+        service.sensitive = on && state === 'ok';
+        service.title = notifyService(deviceName(settings)) ?? '';
+        if (!on)
+            enabled.subtitle = _('Off');
+        else if (state === 'ok')
+            enabled.subtitle = _('Receiving – automations can send notifications to this computer');
+        else
+            enabled.subtitle = state || _('Waiting for the connection to Home Assistant …');
+    };
+    const ids = ['notifications', 'notifications-status', 'notifications-device-name']
+        .map(key => settings.connect(`changed::${key}`, sync));
+    group.connect('destroy', () => ids.forEach(id => settings.disconnect(id)));
+    sync();
+    return group;
 }
 
 /** Connect once, load everything needed, disconnect – the same path as the extension. */
@@ -221,6 +301,7 @@ export function buildPreferences(window, settings, ext) {
     });
     ha.add(clear);
 
+    connPage.add(notificationsGroup(window, settings, toast));
     addLanguageGroup(connPage, settings, ext);
 
     // ------------------------------------------------ Page: Menu

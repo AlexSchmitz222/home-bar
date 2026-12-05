@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Token storage in the GNOME keyring (libsecret) instead of plain text in GSettings.
+// Secrets in the GNOME keyring (libsecret) instead of plain text in GSettings: the token and
+// the webhook id of the device registration (it lets anyone fire events as this device).
 import Secret from 'gi://Secret';
 
 const SCHEMA = new Secret.Schema(
@@ -8,10 +9,15 @@ const SCHEMA = new Secret.Schema(
     {account: Secret.SchemaAttributeType.STRING},
 );
 const ATTRS = {account: 'home-assistant'};
+const WEBHOOK_ATTRS = {account: 'mobile-app-webhook'};
 
 export function lookupToken() {
+    return lookup(ATTRS);
+}
+
+function lookup(attrs) {
     return new Promise((resolve, reject) => {
-        Secret.password_lookup(SCHEMA, ATTRS, null, (_src, res) => {
+        Secret.password_lookup(SCHEMA, attrs, null, (_src, res) => {
             try {
                 resolve(Secret.password_lookup_finish(res));
             } catch (e) {
@@ -56,9 +62,13 @@ export async function unlockKeyring() {
 }
 
 export function storeToken(token) {
+    return store(ATTRS, 'Home Assistant Token (Home Bar)', token);
+}
+
+function store(attrs, label, secret) {
     return new Promise((resolve, reject) => {
-        Secret.password_store(SCHEMA, ATTRS, Secret.COLLECTION_DEFAULT,
-            'Home Assistant Token (Home Bar)', token, null, (_src, res) => {
+        Secret.password_store(SCHEMA, attrs, Secret.COLLECTION_DEFAULT,
+            label, secret, null, (_src, res) => {
                 try {
                     resolve(Secret.password_store_finish(res));
                 } catch (e) {
@@ -69,8 +79,16 @@ export function storeToken(token) {
 }
 
 export function clearToken() {
+    return clear(ATTRS);
+}
+
+export const lookupWebhook = () => lookup(WEBHOOK_ATTRS);
+export const storeWebhook = id => store(WEBHOOK_ATTRS, 'Home Assistant device webhook (Home Bar)', id);
+export const clearWebhook = () => clear(WEBHOOK_ATTRS);
+
+function clear(attrs) {
     return new Promise((resolve, reject) => {
-        Secret.password_clear(SCHEMA, ATTRS, null, (_src, res) => {
+        Secret.password_clear(SCHEMA, attrs, null, (_src, res) => {
             try {
                 resolve(Secret.password_clear_finish(res));
             } catch (e) {

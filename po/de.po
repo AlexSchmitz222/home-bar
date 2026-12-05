@@ -156,7 +156,7 @@ msgstr "Home Assistant nicht erreichbar – läuft der Server, stimmt der Port?"
 msgid "Network unreachable"
 msgstr "Netzwerk nicht erreichbar"
 
-#: extension/core/errors.js:19 extension/core/haConnection.js:197 extension/core/haConnection.js:263
+#: extension/core/errors.js:19 extension/core/haConnection.js:208 extension/core/haConnection.js:289
 msgid "Timeout – Home Assistant is not responding"
 msgstr "Zeitüberschreitung – Home Assistant antwortet nicht"
 
@@ -172,30 +172,30 @@ msgstr "Server nimmt keine WebSocket-Verbindung an – ist das die Home-Assistan
 msgid "Connection lost"
 msgstr "Verbindung getrennt"
 
-#: extension/core/haConnection.js:84
+#: extension/core/haConnection.js:85
 #, c-format
 msgid "Invalid URL “%s” – example: http://homeassistant.local:8123"
 msgstr "Ungültige URL „%s“ – Beispiel: http://homeassistant.local:8123"
 
-#: extension/core/haConnection.js:130
+#: extension/core/haConnection.js:131
 #, c-format
 msgid "Subscription failed: %s"
 msgstr "Abo fehlgeschlagen: %s"
 
-#: extension/core/haConnection.js:136
+#: extension/core/haConnection.js:137
 msgid "Invalid token – please enter a new one in the preferences"
 msgstr "Token ungültig – bitte in den Einstellungen neu eintragen"
 
-#: extension/core/haConnection.js:148
+#: extension/core/haConnection.js:150
 msgid "Unknown error from Home Assistant"
 msgstr "Unbekannter Fehler von Home Assistant"
 
-#: extension/core/haConnection.js:182
+#: extension/core/haConnection.js:190
 #, c-format
 msgid "%s – retrying in %d s"
 msgstr "%s – neuer Versuch in %d s"
 
-#: extension/core/haConnection.js:192
+#: extension/core/haConnection.js:200
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
@@ -262,23 +262,23 @@ msgstr "Music Assistant ist in Home Assistant nicht eingerichtet (Einstellungen 
 msgid "Music Assistant not set up in Home Assistant"
 msgstr "Music Assistant in Home Assistant nicht eingerichtet"
 
-#: extension/extension.js:88
+#: extension/extension.js:90
 msgid "Waiting for keyring …"
 msgstr "Warte auf Schlüsselbund …"
 
-#: extension/extension.js:120 extension/gnome/indicator.js:55
+#: extension/extension.js:122 extension/gnome/indicator.js:55
 msgid "Connecting …"
 msgstr "Verbinde …"
 
-#: extension/extension.js:150
+#: extension/extension.js:162
 msgid "Connection lost …"
 msgstr "Verbindung getrennt …"
 
-#: extension/extension.js:170
+#: extension/extension.js:182
 msgid "Loading data …"
 msgstr "Lade Daten …"
 
-#: extension/extension.js:195
+#: extension/extension.js:207
 #, c-format
 msgid "Loading failed: %s"
 msgstr "Fehler beim Laden: %s"
@@ -287,11 +287,11 @@ msgstr "Fehler beim Laden: %s"
 msgid "Unlock keyring …"
 msgstr "Schlüsselbund entsperren …"
 
-#: extension/gnome/indicator.js:63 extension/gnome/prefsUi.js:231
+#: extension/gnome/indicator.js:63 extension/gnome/prefsUi.js:310
 msgid "Rooms"
 msgstr "Räume"
 
-#: extension/gnome/indicator.js:68 extension/gnome/prefsUi.js:312
+#: extension/gnome/indicator.js:68 extension/gnome/prefsUi.js:391
 msgid "Devices"
 msgstr "Geräte"
 
@@ -358,6 +358,19 @@ msgstr "Nichts gefunden"
 msgid "Error: %s"
 msgstr "Fehler: %s"
 
+#: extension/gnome/notifications.js:122
+msgid "Home Assistant did not accept the token for registering this computer"
+msgstr "Home Assistant hat das Token für die Anmeldung dieses Computers nicht angenommen"
+
+#: extension/gnome/notifications.js:124
+msgid "The Mobile App integration is not set up in Home Assistant (it is part of default_config)"
+msgstr "Die Integration „Mobile App“ ist in Home Assistant nicht eingerichtet (sie gehört zu default_config)"
+
+#: extension/gnome/notifications.js:127
+#, c-format
+msgid "Registering this computer failed (HTTP %d). Remove the device “%s” in Home Assistant (Settings → Devices) and switch notifications on again."
+msgstr "Die Anmeldung dieses Computers ist fehlgeschlagen (HTTP %d). Entferne das Gerät „%s“ in Home Assistant (Einstellungen → Geräte) und schalte die Benachrichtigungen wieder ein."
+
 #: extension/gnome/prefsCommon.js:38
 #, c-format
 msgid "Version %s"
@@ -375,190 +388,247 @@ msgstr "Sprache"
 msgid "Applies to the extension immediately and to this window when it is reopened"
 msgstr "Gilt für die Extension sofort und für dieses Fenster beim nächsten Öffnen"
 
-#: extension/gnome/prefsUi.js:55
-msgid "Search …"
-msgstr "Suchen …"
+#: extension/gnome/prefsUi.js:45
+msgid "Notifications"
+msgstr "Benachrichtigungen"
 
-#: extension/gnome/prefsUi.js:135
+#: extension/gnome/prefsUi.js:46
+msgid "Home Bar registers this computer as a device in Home Assistant, like the companion app. Automations can then send notifications to it – they arrive while you are logged in. To remove the device, delete it in Home Assistant (Settings → Devices & services → Mobile App)."
+msgstr "Home Bar meldet diesen Computer wie die Companion-App als Gerät in Home Assistant an. Automationen können ihm dann Benachrichtigungen schicken – sie kommen an, solange du angemeldet bist. Um das Gerät zu entfernen, lösche es in Home Assistant (Einstellungen → Geräte & Dienste → Mobile App)."
+
+#: extension/gnome/prefsUi.js:51
+msgid "Notifications from Home Assistant"
+msgstr "Benachrichtigungen von Home Assistant"
+
+#: extension/gnome/prefsUi.js:55
+msgid "Name of this computer in Home Assistant"
+msgstr "Name dieses Computers in Home Assistant"
+
+#: extension/gnome/prefsUi.js:63
+msgid "Action for automations and scripts"
+msgstr "Aktion für Automationen und Skripte"
+
+#: extension/gnome/prefsUi.js:65
+msgid "Copy"
+msgstr "Kopieren"
+
+#: extension/gnome/prefsUi.js:67
+msgid "Copied"
+msgstr "Kopiert"
+
+#: extension/gnome/prefsUi.js:69
+msgid "Send a test notification"
+msgstr "Testbenachrichtigung senden"
+
+#: extension/gnome/prefsUi.js:75 extension/gnome/prefsUi.js:213
 msgid "No token saved"
 msgstr "Kein Token gespeichert"
 
-#: extension/gnome/prefsUi.js:151
+#: extension/gnome/prefsUi.js:80
+msgid "Test notification – notifications from Home Assistant arrive on this computer."
+msgstr "Testbenachrichtigung – Benachrichtigungen von Home Assistant kommen auf diesem Computer an."
+
+#: extension/gnome/prefsUi.js:85
+msgid "Test notification sent"
+msgstr "Testbenachrichtigung gesendet"
+
+#: extension/gnome/prefsUi.js:87
+#, c-format
+msgid "Sending failed: %s"
+msgstr "Senden fehlgeschlagen: %s"
+
+#: extension/gnome/prefsUi.js:102
+msgid "Off"
+msgstr "Aus"
+
+#: extension/gnome/prefsUi.js:104
+msgid "Receiving – automations can send notifications to this computer"
+msgstr "Empfang aktiv – Automationen können diesem Computer Benachrichtigungen schicken"
+
+#: extension/gnome/prefsUi.js:106
+msgid "Waiting for the connection to Home Assistant …"
+msgstr "Warte auf die Verbindung zu Home Assistant …"
+
+#: extension/gnome/prefsUi.js:133
+msgid "Search …"
+msgstr "Suchen …"
+
+#: extension/gnome/prefsUi.js:229
 msgid "General"
 msgstr "Allgemein"
 
-#: extension/gnome/prefsUi.js:153
+#: extension/gnome/prefsUi.js:231
 msgid "Status"
 msgstr "Status"
 
-#: extension/gnome/prefsUi.js:153
+#: extension/gnome/prefsUi.js:231
 msgid "Not checked yet"
 msgstr "Noch nicht geprüft"
 
-#: extension/gnome/prefsUi.js:161
+#: extension/gnome/prefsUi.js:239
 msgid "Checking …"
 msgstr "Prüfe …"
 
-#: extension/gnome/prefsUi.js:169
+#: extension/gnome/prefsUi.js:247
 msgid "Test connection"
 msgstr "Verbindung testen"
 
-#: extension/gnome/prefsUi.js:177
+#: extension/gnome/prefsUi.js:255
 msgid "Music Assistant runs through the Home Assistant integration – one token is enough. Create a token: Home Assistant → Profile → Security → Long-lived access tokens."
 msgstr "Music Assistant läuft über die Home-Assistant-Integration – ein Token reicht. Token erstellen: Home Assistant → Profil → Sicherheit → Langlebige Zugriffstoken."
 
-#: extension/gnome/prefsUi.js:182
+#: extension/gnome/prefsUi.js:260
 msgid "Server URL"
 msgstr "Server-URL"
 
-#: extension/gnome/prefsUi.js:187
+#: extension/gnome/prefsUi.js:265
 msgid "Invalid URL – example: http://homeassistant.local:8123"
 msgstr "Ungültige URL – Beispiel: http://homeassistant.local:8123"
 
-#: extension/gnome/prefsUi.js:196
+#: extension/gnome/prefsUi.js:274
 msgid "Access token (saved)"
 msgstr "Zugriffstoken (gespeichert)"
 
-#: extension/gnome/prefsUi.js:196
+#: extension/gnome/prefsUi.js:274
 msgid "Access token"
 msgstr "Zugriffstoken"
 
-#: extension/gnome/prefsUi.js:207
+#: extension/gnome/prefsUi.js:285
 msgid "Token saved in the keyring"
 msgstr "Token im Schlüsselbund gespeichert"
 
-#: extension/gnome/prefsUi.js:210
+#: extension/gnome/prefsUi.js:288
 #, c-format
 msgid "Saving failed: %s"
 msgstr "Speichern fehlgeschlagen: %s"
 
-#: extension/gnome/prefsUi.js:215
+#: extension/gnome/prefsUi.js:293
 msgid "Remove token"
 msgstr "Token entfernen"
 
-#: extension/gnome/prefsUi.js:220
+#: extension/gnome/prefsUi.js:298
 msgid "No token"
 msgstr "Kein Token"
 
-#: extension/gnome/prefsUi.js:227
+#: extension/gnome/prefsUi.js:306
 msgid "Menu"
 msgstr "Menü"
 
-#: extension/gnome/prefsUi.js:232
+#: extension/gnome/prefsUi.js:311
 msgid "Rooms from Home Assistant with their lights and Music Assistant players. Rooms switched off do not appear in the menu."
 msgstr "Räume aus Home Assistant mit ihren Lichtern und Music-Assistant-Playern. Ausgeschaltete Räume erscheinen nicht im Menü."
 
-#: extension/gnome/prefsUi.js:254
+#: extension/gnome/prefsUi.js:333
 msgid "No rooms loaded yet"
 msgstr "Noch keine Räume geladen"
 
-#: extension/gnome/prefsUi.js:255
+#: extension/gnome/prefsUi.js:334
 msgid "Shown after the connection test"
 msgstr "Werden nach dem Verbindungstest angezeigt"
 
-#: extension/gnome/prefsUi.js:257
+#: extension/gnome/prefsUi.js:336
 msgid "Load"
 msgstr "Laden"
 
-#: extension/gnome/prefsUi.js:261
+#: extension/gnome/prefsUi.js:340
 #, c-format
 msgid "%d more room without lights or players"
 msgid_plural "%d more rooms without lights or players"
 msgstr[0] "%d weiterer Raum ohne Lichter oder Player"
 msgstr[1] "%d weitere Räume ohne Lichter oder Player"
 
-#: extension/gnome/prefsUi.js:262
+#: extension/gnome/prefsUi.js:341
 msgid "Not shown in the menu"
 msgstr "Werden im Menü nicht angezeigt"
 
-#: extension/gnome/prefsUi.js:271
+#: extension/gnome/prefsUi.js:350
 msgid "Quick Settings"
 msgstr "Schnelleinstellungen"
 
-#: extension/gnome/prefsUi.js:272
+#: extension/gnome/prefsUi.js:351
 msgid "Toggle for one room in the system menu at the top right: a click switches the light, the arrow opens volume and scenes."
 msgstr "Schalter für einen Raum im Systemmenü oben rechts: Klick schaltet das Licht, der Pfeil öffnet Lautstärke und Szenen."
 
-#: extension/gnome/prefsUi.js:278
+#: extension/gnome/prefsUi.js:357
 msgid "Off – no toggle"
 msgstr "Aus – kein Schalter"
 
-#: extension/gnome/prefsUi.js:280
+#: extension/gnome/prefsUi.js:359
 msgid "Loading room …"
 msgstr "Raum wird geladen …"
 
-#: extension/gnome/prefsUi.js:282
+#: extension/gnome/prefsUi.js:361
 msgid "Room"
 msgstr "Raum"
 
-#: extension/gnome/prefsUi.js:282
+#: extension/gnome/prefsUi.js:361
 msgid "Choose room …"
 msgstr "Raum wählen …"
 
-#: extension/gnome/prefsUi.js:287
+#: extension/gnome/prefsUi.js:366
 msgid "Remove toggle"
 msgstr "Schalter entfernen"
 
-#: extension/gnome/prefsUi.js:296
+#: extension/gnome/prefsUi.js:375
 #, c-format
 msgid "Rooms could not be loaded: %s"
 msgstr "Räume nicht ladbar: %s"
 
-#: extension/gnome/prefsUi.js:302
+#: extension/gnome/prefsUi.js:381
 msgid "No rooms with lights or players found"
 msgstr "Keine Räume mit Lichtern oder Playern gefunden"
 
-#: extension/gnome/prefsUi.js:305
+#: extension/gnome/prefsUi.js:384
 msgid "Room for Quick Settings"
 msgstr "Raum für die Schnelleinstellungen"
 
-#: extension/gnome/prefsUi.js:313
+#: extension/gnome/prefsUi.js:392
 msgid "These entities appear in the panel menu – in this order."
 msgstr "Diese Entitäten erscheinen im Panel-Menü – in dieser Reihenfolge."
 
-#: extension/gnome/prefsUi.js:326
+#: extension/gnome/prefsUi.js:405
 #, c-format
 msgid "%s · not loaded yet"
 msgstr "%s · noch nicht geladen"
 
-#: extension/gnome/prefsUi.js:332
+#: extension/gnome/prefsUi.js:411
 msgid "Move up"
 msgstr "Nach oben"
 
-#: extension/gnome/prefsUi.js:335
+#: extension/gnome/prefsUi.js:414
 msgid "Remove"
 msgstr "Entfernen"
 
-#: extension/gnome/prefsUi.js:340
+#: extension/gnome/prefsUi.js:419
 msgid "Add device …"
 msgstr "Gerät hinzufügen …"
 
-#: extension/gnome/prefsUi.js:346
+#: extension/gnome/prefsUi.js:425
 #, c-format
 msgid "Entities could not be loaded: %s"
 msgstr "Entitäten nicht ladbar: %s"
 
-#: extension/gnome/prefsUi.js:350
+#: extension/gnome/prefsUi.js:429
 msgid "Add device"
 msgstr "Gerät hinzufügen"
 
-#: extension/gnome/prefsUi.js:357
+#: extension/gnome/prefsUi.js:436
 msgid "Media controls"
 msgstr "Medienanzeige"
 
-#: extension/gnome/prefsUi.js:360
+#: extension/gnome/prefsUi.js:439
 msgid "Show players in the media controls"
 msgstr "Player in der Medienanzeige zeigen"
 
-#: extension/gnome/prefsUi.js:361
+#: extension/gnome/prefsUi.js:440
 msgid "Playing Music Assistant players appear in GNOME’s media controls, on the lock screen and in media-deck; the media keys control them as well."
 msgstr "Spielende Music-Assistant-Player erscheinen in GNOMEs Medienanzeige, auf dem Sperrbildschirm und in media-deck; die Medientasten steuern sie dann mit."
 
-#: extension/gnome/prefsUi.js:366
+#: extension/gnome/prefsUi.js:445
 msgid "Music search"
 msgstr "Musiksuche"
 
-#: extension/gnome/prefsUi.js:369
+#: extension/gnome/prefsUi.js:448
 msgid "Results per media type"
 msgstr "Treffer pro Medientyp"
 

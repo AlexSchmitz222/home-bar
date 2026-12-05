@@ -10,7 +10,7 @@ import GLib from 'gi://GLib';
 import {buildPreferences} from '../../extension/gnome/prefsUi.js';
 
 // The only project-specific line: titles of pages and groups, in English
-const EXPECTED = 'General|Home Assistant|Language|Menu|Rooms|Quick Settings|Devices|Media controls|Music search';
+const EXPECTED = 'General|Home Assistant|Notifications|Language|Menu|Rooms|Quick Settings|Devices|Media controls|Music search';
 
 const path = GLib.build_filenamev([GLib.get_current_dir(), 'extension']);
 const [, bytes] = GLib.file_get_contents(GLib.build_filenamev([path, 'metadata.json']));
