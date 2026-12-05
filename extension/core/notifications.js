@@ -30,12 +30,21 @@ const COMMANDS = /^(command_\w+|request_location_update(s)?|remove_channel|updat
 
 export const URGENCY = {LOW: 'low', NORMAL: 'normal', HIGH: 'high'};
 
-/** The slug Home Assistant derives from a device name ("Colin's Laptop" → "colin_s_laptop"). */
+/** Letters NFKD does not split; Home Assistant transliterates them (unidecode). */
+const TRANSLITERATE = {
+    'ß': 'ss', 'ø': 'o', 'Ø': 'o', 'æ': 'ae', 'Æ': 'ae', 'œ': 'oe', 'Œ': 'oe', 'ł': 'l', 'Ł': 'l',
+    'đ': 'd', 'Đ': 'd', 'ð': 'd', 'Ð': 'd', 'þ': 'th', 'Þ': 'th', 'ı': 'i', 'ŧ': 't', 'ħ': 'h',
+};
+
+/**
+ * The slug Home Assistant derives from a device name ("Colin's Laptop" → "colin_s_laptop").
+ * Latin letters as Home Assistant does; other scripts are not transliterated here.
+ */
 export function slugify(name) {
     return String(name ?? '')
         .normalize('NFKD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/ß/g, 'ss')
+        .replace(/[\u0300-\u036f]/g, '')   // combining accents
+        .replace(/[ßøØæÆœŒłŁđĐðÐþÞıŧħ]/g, c => TRANSLITERATE[c])
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '');

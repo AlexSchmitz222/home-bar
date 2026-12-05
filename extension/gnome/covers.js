@@ -84,6 +84,9 @@ export function createCoverLoader(getToken, subfolder = 'covers') {
             const type = msg.response_headers.get_content_type()?.[0] ?? '';
             if (msg.status_code !== 200 || !type.startsWith('image/') || bytes.get_size() > MAX_BYTES)
                 throw new Error(`Cover not loadable (${msg.status_code}, ${type})`);
+            // SVG is parsed by a much larger library: only from the Home Assistant server itself
+            if (type === 'image/svg+xml' && !auth)
+                throw new Error('SVG images are only loaded from the Home Assistant server');
 
             GLib.mkdir_with_parents(dir, 0o700);
             const ext = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg'}[type] ?? '';

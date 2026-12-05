@@ -78,6 +78,7 @@ test('subscriptions end with the connection', async () => {
 test('slug and notify action like Home Assistant', () => {
     assert.equal(n.slugify('Colin\'s Framework Laptop'), 'colin_s_framework_laptop');
     assert.equal(n.slugify('Büro-PC  (2)'), 'buro_pc_2');
+    assert.equal(n.slugify('Søren\'s Łódź Æble Straße'), 'soren_s_lodz_aeble_strasse');
     assert.equal(n.notifyService('Framework Laptop'), 'notify.mobile_app_framework_laptop');
     assert.equal(n.notifyService('  '), null);
     assert.equal(n.newDeviceId(() => 'AB12-CD34'), 'ab12cd34');

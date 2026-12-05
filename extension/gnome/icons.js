@@ -36,7 +36,7 @@ export function iconFile(name) {
 export function icon(name) {
     if (!cache.has(name)) {
         const file = iconFile(name);
-        cache.set(name, file ? new Gio.FileIcon({file}) : new Gio.ThemedIcon({name}));
+        cache.set(name, file ? new Gio.FileIcon({file}) : Gio.ThemedIcon.new_with_default_fallbacks(name));
     }
     return cache.get(name);
 }

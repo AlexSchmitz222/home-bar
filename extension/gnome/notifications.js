@@ -7,7 +7,12 @@
 // companion apps do. Rules and message format: core/notifications.js.
 //
 // The state is written to the setting notifications-status for the preferences:
-// '' (off or not connected yet), 'ok', or an error text.
+// '' (off or not connected), 'ok', or an error text.
+//
+// Notifications outlive the extension object: the shell disables extensions while the
+// screen is locked and Home Bar restarts on settings changes, and shown notifications must
+// not vanish then. So the source, the tags and the images live at module level (`shared`);
+// buttons report through whichever instance is active.
 import Gio from 'gi://Gio';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
@@ -27,6 +32,24 @@ const URGENCY = {
 };
 
 export const STATUS_OK = 'ok';
+
+const shared = {
+    active: null,           // the running HomeNotifications, if any
+    source: null,           // MessageTray.Source "Home Bar"
+    byTag: new Map(),       // tag → shown notification
+    tagSeq: new Map(),      // tag → number of the newest message for it (orders slow images)
+    seq: 0,
+    images: null,           // cover loader for notification images (one per shell session)
+    imageUsers: new Map(),  // image url → number of notifications showing it
+};
+
+/** Report an event to Home Assistant through the running instance (none: Home Bar is off). */
+function fire(body) {
+    if (shared.active)
+        shared.active._fire(body);
+    else
+        console.log('Home Bar: notification event not reported – not connected');
+}
 
 function openUri(uri) {
     try {
@@ -51,11 +74,18 @@ export class HomeNotifications {
         this._generation = 0;
         this._webhook = null;
         this._unsubscribe = null;
-        this._source = null;
-        this._byTag = new Map();
         this._closing = false;
-        this._images = createCoverLoader(getToken, 'notification-images');
+        // Created once per shell session: it deletes leftovers when created, which must not
+        // hit the images of notifications that survived a restart of the extension
+        shared.images ??= createCoverLoader(() => shared.active?._getToken() ?? '', 'notification-images');
+        shared.active = this;
         this._readyId = ha.on('ready', () => this.reconnect());
+        this._disconnectedId = ha.on('disconnected', () => {
+            this._unsubscribe = null;   // the channel ended with the connection
+            this._webhook = null;
+            if (this._settings.get_boolean('notifications'))
+                this._setStatus('');
+        });
         this._settingsIds = [
             settings.connect('changed::notifications', () => this.reconnect()),
             settings.connect('changed::notifications-device-name', () => this._updateRegistration()),
@@ -79,8 +109,10 @@ export class HomeNotifications {
             this._setStatus('');
             return;
         }
-        if (!this._ha.ready)
+        if (!this._ha.ready) {
+            this._setStatus('');
             return;
+        }
         const current = () => generation === this._generation && !this._closing;
         try {
             let webhook = await lookupWebhook();
@@ -188,44 +220,71 @@ export class HomeNotifications {
         // Confirm at once: without it Home Assistant drops the channel after 10 s
         if (note.confirmId) {
             this._ha.request({type: core.CONFIRM_COMMAND, webhook_id: webhook, confirm_id: note.confirmId})
-                .catch(e => console.warn(`Home Bar: confirming a notification failed: ${e.message}`));
+                .catch(e => {
+                    // Home Assistant drops an unconfirmed channel – open it again
+                    console.warn(`Home Bar: confirming a notification failed: ${e.message}`);
+                    if (!this._closing && this._webhook === webhook)
+                        this.reconnect();
+                });
         }
+        const seq = ++shared.seq;
+        if (note.tag)
+            shared.tagSeq.set(note.tag, seq);
         if (note.kind === 'clear')
-            this._byTag.get(note.tag)?.destroy(MessageTray.NotificationDestroyedReason.SOURCE_CLOSED);
+            shared.byTag.get(note.tag)?.destroy(MessageTray.NotificationDestroyedReason.SOURCE_CLOSED);
         else if (note.kind === 'show')
-            this._show(note);
+            this._show(note, seq).catch(e => console.warn(`Home Bar: showing a notification failed: ${e.message}`));
     }
 
     _getSource() {
-        if (!this._source) {
-            this._source = new MessageTray.Source({title: 'Home Bar', icon: this._logo});
-            this._source.connect('destroy', () => {
-                this._source = null;
+        if (!shared.source) {
+            const source = new MessageTray.Source({title: 'Home Bar', icon: this._logo});
+            source.connect('destroy', () => {
+                if (shared.source === source)
+                    shared.source = null;
             });
-            Main.messageTray.add(this._source);
+            Main.messageTray.add(source);
+            shared.source = source;
         }
-        return this._source;
+        return shared.source;
     }
 
-    async _show(note) {
-        let image = null;
-        if (note.image) {
-            try {
-                image = await this._images.load(note.image);
-            } catch (e) {
-                console.warn(`Home Bar: notification image not loadable: ${e.message}`);
-            }
+    /** Images are files named after their URL: delete one only when no notification shows it. */
+    async _loadImage(source) {
+        shared.imageUsers.set(source.url, (shared.imageUsers.get(source.url) ?? 0) + 1);
+        try {
+            return await shared.images.load(source);
+        } catch (e) {
+            this._releaseImage(source.url, null);
+            console.warn(`Home Bar: notification image not loadable: ${e.message}`);
+            return null;
         }
-        if (this._closing) {
+    }
+
+    _releaseImage(url, image) {
+        const users = (shared.imageUsers.get(url) ?? 1) - 1;
+        if (users > 0) {
+            shared.imageUsers.set(url, users);
+            return;
+        }
+        shared.imageUsers.delete(url);
+        if (image)
+            shared.images.evict(image);
+    }
+
+    async _show(note, seq) {
+        const image = note.image ? await this._loadImage(note.image) : null;
+        // Closed meanwhile, or a newer message (or a clear) for the same tag came in
+        if (this._closing || (note.tag && shared.tagSeq.get(note.tag) !== seq)) {
             if (image)
-                this._images.evict(image);
+                this._releaseImage(note.image.url, image);
             return;
         }
 
         // Replace first: removing the last notification closes the source, so get the
         // source only afterwards
         if (note.tag)
-            this._byTag.get(note.tag)?.destroy(MessageTray.NotificationDestroyedReason.REPLACED);
+            shared.byTag.get(note.tag)?.destroy(MessageTray.NotificationDestroyedReason.REPLACED);
         const source = this._getSource();
         const notification = new MessageTray.Notification({
             source,
@@ -242,7 +301,7 @@ export class HomeNotifications {
                 if (action.uri)
                     openUri(action.uri);
                 else
-                    this._fire(core.actionEventBody(note, action));
+                    fire(core.actionEventBody(note, action));
             });
         }
         notification.connect('activated', () => {
@@ -251,32 +310,34 @@ export class HomeNotifications {
                 openUri(note.link);
         });
         notification.connect('destroy', (_n, reason) => {
-            if (note.tag && this._byTag.get(note.tag) === notification)
-                this._byTag.delete(note.tag);
+            if (note.tag && shared.byTag.get(note.tag) === notification)
+                shared.byTag.delete(note.tag);
             if (image)
-                this._images.evict(image);
-            // Dismissed by the user (not replaced, cleared or closed by Home Bar)
-            if (reason === MessageTray.NotificationDestroyedReason.DISMISSED && !state.handled && !this._closing)
-                this._fire(core.clearedEventBody(note));
+                this._releaseImage(note.image.url, image);
+            // Dismissed by the user (not replaced or cleared by Home Bar)
+            if (reason === MessageTray.NotificationDestroyedReason.DISMISSED && !state.handled)
+                fire(core.clearedEventBody(note));
         });
 
         if (note.tag)
-            this._byTag.set(note.tag, notification);
+            shared.byTag.set(note.tag, notification);
         source.addNotification(notification);
     }
 
+    /** Stops receiving; shown notifications stay (see the header). */
     destroy() {
         this._closing = true;
         this._generation++;
         this._ha.off(this._readyId);
+        this._ha.off(this._disconnectedId);
         for (const id of this._settingsIds)
             this._settings.disconnect(id);
         this._settingsIds = [];
         this._unsubscribe?.();
         this._unsubscribe = null;
-        this._source?.destroy(MessageTray.NotificationDestroyedReason.SOURCE_CLOSED);
-        this._source = null;
-        this._byTag.clear();
-        this._images.close();
+        this._webhook = null;
+        this._setStatus('');
+        if (shared.active === this)
+            shared.active = null;
     }
 }

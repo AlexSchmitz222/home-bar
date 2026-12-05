@@ -101,8 +101,10 @@ A button fires the event `mobile_app_notification_action` with `action`, `title`
 can wait for it. Dismissing a notification fires `mobile_app_notification_cleared`.
 `message: clear_notification` with a `tag` removes a notification again.
 
-Notifications only arrive while you are logged in and Home Bar is connected; Home
-Assistant reports an error for the action otherwise. Text replies and the apps' special
+Notifications only arrive while you are logged in, the screen is unlocked (GNOME switches
+extensions off on the lock screen) and Home Bar is connected; Home Assistant reports an
+error for the action otherwise. Notifications already shown stay while the screen is
+locked. Text replies and the apps' special
 commands (`command_…`, `TTS`) are not supported. Switching notifications off keeps the
 device in Home Assistant; delete it there (Settings → Devices & services → Mobile App) to
 remove it.

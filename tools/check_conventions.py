@@ -20,8 +20,9 @@ Checks:
             license lines are ignored, so a GPL-3.0 fork can share them
   layout    required files and folders, no install.sh / uninstall.sh
   logo      docs/logo.svg exists, extension/icons/logo.svg is a copy, the README starts with it
-  icons     every '…-symbolic' icon named in the code is bundled in extension/icons/
-            (Pictogrammers), each SVG there names its license
+  icons     every '…-symbolic' icon named in the code (not in comments) is bundled in
+            extension/icons/ as <prefix>-<name>.svg (Pictogrammers), no unused replacement,
+            each SVG there names its license
   prefs     the preferences window uses the shared frame (gnome/prefsCommon.js)
   metadata  uuid, settings-schema, gettext-domain, url, version-name (SemVer), no "version"
   spdx      every source file names its license in the first three lines
@@ -173,22 +174,44 @@ def check_logo() -> list[str]:
     return problems
 
 
-SYMBOLIC = re.compile(r"['\"`]([a-z0-9][a-z0-9-]*-symbolic)['\"`]")
+SYMBOLIC = re.compile(r"['\"`]([a-z0-9][a-z0-9-]*-symbolic(?:-rtl|-ltr)?)['\"`]")
+PREFIX = re.compile(r"preparePreferences\([^,]+,[^,]+,\s*'([a-z0-9-]+)'\)")
+GENERATED = "replaces GNOME's"
+
+
+def code_lines(text: str) -> str:
+    """JS without comments (whole comment lines and trailing // comments)."""
+    kept = []
+    for line in text.splitlines():
+        if line.lstrip().startswith(("//", "/*", "*")):
+            continue
+        kept.append(re.split(r"\s//\s", line, maxsplit=1)[0])
+    return "\n".join(kept)
 
 
 def check_icons() -> list[str]:
     problems = []
     icons = EXT / "icons"
     bundled = {p.stem for p in icons.glob("*.svg")} if icons.is_dir() else set()
+    prefs = EXT / "gnome" / "prefsUi.js"
+    found = PREFIX.search(prefs.read_text()) if prefs.is_file() else None
+    prefix = found.group(1) if found else None
     named = set()
     for js in EXT.rglob("*.js"):
-        named.update(SYMBOLIC.findall(js.read_text()))
+        named.update(SYMBOLIC.findall(code_lines(js.read_text())))
+    # gnome/icons.js looks for exactly <name>.svg or <prefix>-<name>.svg
+    wanted = {name: {name} | ({f"{prefix}-{name}"} if prefix else set()) for name in named}
     for name in sorted(named):
-        if name not in bundled and not any(b.endswith(f"-{name}") for b in bundled):
-            problems.append(f"icon {name} is not bundled in extension/icons/ (Pictogrammers)")
+        if not wanted[name] & bundled:
+            problems.append(f"icon {name} is not bundled in extension/icons/ as "
+                            f"{prefix or '<prefix>'}-{name}.svg (Pictogrammers)")
+    used = set().union(*wanted.values()) if wanted else set()
     for svg in sorted(icons.glob("*.svg")) if icons.is_dir() else []:
-        if "SPDX-License-Identifier" not in svg.read_text():
+        text = svg.read_text()
+        if "SPDX-License-Identifier" not in text:
             problems.append(f"{svg.relative_to(ROOT)} has no SPDX-License-Identifier")
+        if GENERATED in text and svg.stem not in used:
+            problems.append(f"{svg.relative_to(ROOT)} replaces a GNOME icon the code does not use")
     return problems
 
 

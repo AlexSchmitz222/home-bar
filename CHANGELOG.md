@@ -9,6 +9,29 @@ numbered with SemVer.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-05
+
+### Fixed
+
+- Notifications: a notification replaced by one with the same image (same tag) no longer
+  loses its image, and dismissing one no longer deletes the image of another.
+- Notifications: a `clear_notification` or a newer message for the same tag that arrives
+  while an image is still loading is no longer overtaken by the older one.
+- Notifications stay when the extension restarts – e.g. while the screen is locked, or after
+  a settings change. Their buttons keep working once Home Bar is connected again.
+- The preferences no longer say "Receiving" when Home Bar is disabled or not connected.
+- If Home Assistant drops the push channel because a confirmation failed, Home Bar opens it
+  again.
+- Applying the unchanged host name as device name no longer pins it (an empty setting follows
+  the host name).
+- The shown `notify.mobile_app_…` action matches Home Assistant's for names with letters
+  like ø, æ, ł or ß.
+- Security hardening: SVG notification images are only loaded from the Home Assistant server.
+- Shared preferences frame: the icons folder is added to GTK's icon theme only once per
+  preferences process, the language choice disconnects from the settings when the window
+  closes, and a stored language that is not bundled stays visible instead of being reset.
+- Icons that are not bundled fall back to the theme's generic icons again.
+
 ## [1.9.0] - 2026-12-05
 
 ### Added

@@ -57,7 +57,9 @@ function notificationsGroup(window, settings, toast) {
     const name = new Adw.EntryRow({title: _('Name of this computer in Home Assistant'), show_apply_button: true});
     name.text = deviceName(settings);
     name.connect('apply', () => {
-        settings.set_string('notifications-device-name', name.text.trim());
+        // The host name itself stays '' (= follow the host name)
+        const text = name.text.trim();
+        settings.set_string('notifications-device-name', text === GLib.get_host_name() ? '' : text);
         name.text = deviceName(settings);
     });
     group.add(name);

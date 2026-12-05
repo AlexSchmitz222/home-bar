@@ -22,8 +22,10 @@ export function preparePreferences(window, ext, prefix) {
     const dir = Gio.File.new_for_path(ext.path).get_child('icons');
     setIconsDir(dir, prefix);
     const display = Gdk.Display.get_default();
-    if (display)
-        Gtk.IconTheme.get_for_display(display).add_search_path(dir.get_path());
+    const theme = display ? Gtk.IconTheme.get_for_display(display) : null;
+    // The preferences process outlives the window: add the folder only once
+    if (theme && !theme.get_search_path().includes(dir.get_path()))
+        theme.add_search_path(dir.get_path());
     window.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT);
 }
 
@@ -64,23 +66,31 @@ export function addLanguageGroup(page, settings, ext, description = '') {
         {value: '', label: _('System language')},
         ...availableLanguages(ext).map(code => ({value: code, label: LANGUAGE_NAMES[code] ?? code})),
     ];
+    // A stored language that is not bundled (any more) stays visible instead of being reset
+    const stored = settings.get_string('language');
+    if (!choices.some(c => c.value === stored))
+        choices.push({value: stored, label: LANGUAGE_NAMES[stored] ?? stored});
     const row = new Adw.ComboRow({
         title: _('Language'),
         subtitle: _('Applies to the extension immediately and to this window when it is reopened'),
         model: Gtk.StringList.new(choices.map(c => c.label)),
     });
+    let syncing = false;
     const sync = () => {
         const index = choices.findIndex(c => c.value === settings.get_string('language'));
-        if (row.selected !== Math.max(index, 0))
-            row.selected = Math.max(index, 0);
+        syncing = true;
+        if (index >= 0 && row.selected !== index)
+            row.selected = index;
+        syncing = false;
     };
     sync();
     row.connect('notify::selected', () => {
         const value = choices[row.selected]?.value ?? '';
-        if (value !== settings.get_string('language'))
+        if (!syncing && value !== settings.get_string('language'))
             settings.set_string('language', value);
     });
-    settings.connect('changed::language', sync);
+    const id = settings.connect('changed::language', sync);
+    row.connect('destroy', () => settings.disconnect(id));
     const group = new Adw.PreferencesGroup({title: _('Language'), description});
     group.add(row);
     page.add(group);
