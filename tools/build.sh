@@ -24,8 +24,8 @@ cd "$REPO"
 post_install() { :; }
 # ---------------------------------------------------------------------------------------------
 
-# Started from a snap (e.g. VS Code)? Its schema path confuses gsettings and gjs.
-unset GSETTINGS_SCHEMA_DIR
+# Started from a snap (e.g. VS Code)? Its schema and GIO module paths confuse gsettings and gjs.
+unset GSETTINGS_SCHEMA_DIR GIO_MODULE_DIR
 
 meta() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$EXT/metadata.json" "$1"; }
 UUID=$(meta uuid)
