@@ -126,7 +126,7 @@ test('request timeout and pending requests on disconnect', async () => {
 
     const cut = conn.getEntityRegistry();
     sock.handlers.onClose();
-    await assert.rejects(cut, /Verbindung getrennt/);
+    await assert.rejects(cut, /Connection lost/);
     assert.ok(events.some(e => e[0] === 'disconnected'));
     assert.equal(conn.ready, false);
     await assert.rejects(conn.getStates(), /Nicht verbunden/);

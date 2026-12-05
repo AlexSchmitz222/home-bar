@@ -9,6 +9,19 @@ numbered with SemVer.
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-05
+
+### Fixed
+
+- Connection errors ("Connection lost", "Connection closed") are English like all other
+  texts; they were German in every language.
+- A dead connection (host powered off, network gone silently) is now noticed after about
+  40 s: the WebSocket keepalive treats a missing pong as a failure.
+- Music search: a slow answer can no longer replace the results of a newer search, show up
+  after the menu was closed or touch a destroyed menu.
+- The status rows in the settings no longer read Home Assistant error texts as markup.
+- README: the install example names the current release; the file overview is complete.
+
 ## [1.9.1] - 2026-12-05
 
 ### Fixed

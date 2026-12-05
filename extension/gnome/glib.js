@@ -14,6 +14,8 @@ import {HAConnection} from '../core/haConnection.js';
 const MAX_PAYLOAD_BYTES = 64 * 1024 * 1024;
 // Detect dead connections (Wi-Fi gone, suspend) instead of waiting forever
 const KEEPALIVE_SECONDS = 30;
+// … and treat a missing pong as a dead connection (without it pings are only sent)
+const KEEPALIVE_PONG_SECONDS = 10;
 
 /** schedule(ms, fn) → cancel(); cancel() is harmless even after firing. */
 export function schedule(ms, fn) {
@@ -69,6 +71,8 @@ export function openSocket(url, {onOpen, onMessage, onClose, onFail}) {
         }
         conn.max_incoming_payload_size = MAX_PAYLOAD_BYTES;
         conn.keepalive_interval = KEEPALIVE_SECONDS;
+        if ('keepalive_pong_timeout' in conn)
+            conn.keepalive_pong_timeout = KEEPALIVE_PONG_SECONDS;
         handlerIds = [
             conn.connect('message', (_c, type, bytes) => {
                 if (type === Soup.WebsocketDataType.TEXT)

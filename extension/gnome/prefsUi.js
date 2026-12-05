@@ -50,7 +50,7 @@ function notificationsGroup(window, settings, toast) {
             'To remove the device, delete it in Home Assistant (Settings → Devices & services → Mobile App).'), -1),
     });
 
-    const enabled = new Adw.SwitchRow({title: _('Notifications from Home Assistant'), subtitle_lines: 0});
+    const enabled = new Adw.SwitchRow({title: _('Notifications from Home Assistant'), subtitle_lines: 0, use_markup: false});
     settings.bind('notifications', enabled, 'active', Gio.SettingsBindFlags.DEFAULT);
     group.add(enabled);
 
@@ -232,7 +232,7 @@ export function buildPreferences(window, settings, ext) {
     preparePreferences(window, ext, 'home-bar');
     const connPage = addPage(window, ext, _('General'), 'preferences-system-symbolic');
 
-    const status = new Adw.ActionRow({title: _('Status'), subtitle: _('Not checked yet'), subtitle_lines: 0});
+    const status = new Adw.ActionRow({title: _('Status'), subtitle: _('Not checked yet'), subtitle_lines: 0, use_markup: false});
     const statusIcon = new Gtk.Image({icon_name: iconName('dialog-question-symbolic')});
     status.add_prefix(statusIcon);
     const setStatus = (ok, text) => {

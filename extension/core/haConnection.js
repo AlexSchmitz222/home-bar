@@ -74,7 +74,7 @@ export class HAConnection extends Emitter {
         this._cancelReconnect?.();
         this._cancelReconnect = null;
         const socket = this._socket;
-        this._cleanup('Verbindung beendet');
+        this._cleanup('Connection closed');
         socket?.close();
     }
 
@@ -91,9 +91,9 @@ export class HAConnection extends Emitter {
             onClose: () => {
                 if (socket !== this._socket)
                     return;
-                this._cleanup('Verbindung getrennt');
+                this._cleanup('Connection lost');
                 if (!this._stopped)
-                    this._scheduleReconnect('Verbindung getrennt');
+                    this._scheduleReconnect('Connection lost');
             },
             onFail: err => {
                 if (socket !== this._socket)

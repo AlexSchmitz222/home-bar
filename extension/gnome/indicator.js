@@ -472,12 +472,15 @@ class HomeBarIndicator extends PanelMenu.Button {
             this._updateSearchHint();
         });
 
+        this._searchSeq = 0;
         this._results = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._results);
 
         this.menu.connect('open-state-changed', (_m, open) => {
-            if (!open)
+            if (!open) {
+                this._searchSeq++;
                 this._results.removeAll();
+            }
         });
     }
 
@@ -519,6 +522,7 @@ class HomeBarIndicator extends PanelMenu.Button {
 
     async _search(query) {
         query = query.trim();
+        const seq = ++this._searchSeq;
         this._results.removeAll();
         if (!query)
             return;
@@ -526,6 +530,9 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._results.addMenuItem(new PopupMenu.PopupMenuItem(_('Searching …'), {reactive: false}));
         try {
             const items = await this._ma.search(query, this._settings.get_int('search-limit'));
+            // A newer search, a closed menu or a destroyed indicator: drop the answer
+            if (seq !== this._searchSeq)
+                return;
             this._results.removeAll();
             if (!items.length) {
                 this._results.addMenuItem(new PopupMenu.PopupMenuItem(_('Nothing found'), {reactive: false}));
@@ -542,6 +549,8 @@ class HomeBarIndicator extends PanelMenu.Button {
                 this._results.addMenuItem(row);
             }
         } catch (e) {
+            if (seq !== this._searchSeq)
+                return;
             this._results.removeAll();
             this._notifyError(e);
         }
@@ -574,6 +583,7 @@ class HomeBarIndicator extends PanelMenu.Button {
     }
 
     destroy() {
+        this._searchSeq++;
         this._settings.disconnect(this._targetSettingId);
         for (const id of this._timeouts)
             GLib.source_remove(id);

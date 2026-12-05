@@ -35,7 +35,7 @@ export function findEntryId(configEntries) {
     return entries.find(e => e.state === 'loaded')?.entry_id ?? entries[0]?.entry_id ?? null;
 }
 
-/** Antwort von music_assistant.search → flache Liste {type, name, subtitle, uri}. */
+/** Response of music_assistant.search → flat list {type, name, subtitle, uri}. */
 export function parseSearchResponse(res) {
     const r = res?.response ?? {};
     const out = [];

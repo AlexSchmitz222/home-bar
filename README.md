@@ -42,7 +42,7 @@ in Home Assistant.
 ### From a release ZIP
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v1.5.2.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v1.9.2.shell-extension.zip
 ```
 
 ### From source
@@ -159,6 +159,7 @@ extension/              exactly what goes into the ZIP
     areas.js                rooms: assign lights/players/scenes to areas, one-click logic
     entities.js             labels, switchable domains, favorites
     musicAssistant.js       Music Assistant through the HA integration, grouping
+    actions.js              the Actions1 list for other extensions (rooms, scenes, switches)
     errors.js, emitter.js   understandable error texts, event emitter
     keyring.js              token lookup: wait while the keyring is locked
     cover.js                cover source (token only to the HA server), LRU cache
@@ -169,6 +170,10 @@ extension/              exactly what goes into the ZIP
     glib.js, secret.js      Soup WebSocket and timers, libsecret
     covers.js, mpris.js     load/store images, D-Bus export
     media.js                wiring for covers + MPRIS
+    actions.js              Actions1 D-Bus service for other extensions (Quick Actions)
+    icons.js                bundled MDI icons (resolves GNOME icon names)
+    settingsButton.js       header row with the gear button
+    prefsCommon.js          shared preferences frame (header, language group)
     notifications.js        push channel, GNOME notifications, webhook (device.js: device details)
     language.js             system language or own .mo catalog
     indicator.js            panel menu: rooms, devices, players, search
