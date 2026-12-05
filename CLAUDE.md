@@ -123,4 +123,6 @@ run `tools/build.sh release`, commit as `Release <version>`, tag `v<version>`.
 9. ~~Header with name and gear, logo~~ – done (1.7.0): `gnome/settingsButton.js` is the same
    file in all of the author's extensions (not synced; change all at once), rules in the
    global CLAUDE.md; logo `docs/logo.svg` from Material Design Icons (Apache-2.0).
-10. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.
+10. ~~Pictogrammers icons, uniform preferences~~ – done (1.8.0): bundled MDI icons via
+    `gnome/icons.js`, preferences frame `gnome/prefsCommon.js` (shared files, global CLAUDE.md).
+11. With many entities, `subscribe_entities` with a filtered list instead of `subscribe_events`.

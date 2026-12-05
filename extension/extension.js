@@ -21,6 +21,7 @@ import {playerNames} from './core/mpris.js';
 import {_, format} from './core/i18n.js';
 import {applyLanguage, resetLanguage} from './gnome/language.js';
 import {ActionsService} from './gnome/actions.js';
+import {setIconsDir} from './gnome/icons.js';
 import {OPEN_MENU, PROVIDER, PercentSteps, activateCall, brightnessCall, brightnessTargets, homeActions} from './core/actions.js';
 
 /** Brightness changes from a swipe are sent to Home Assistant at most this often. */
@@ -28,6 +29,7 @@ const BRIGHTNESS_INTERVAL_MS = 150;
 
 export default class HomeBarExtension extends Extension {
     enable() {
+        setIconsDir(this.dir.get_child('icons'), 'home-bar');
         this._settings = this.getSettings();
         applyLanguage(this, this._settings.get_string('language'));
         this._generation = 0;
@@ -62,6 +64,7 @@ export default class HomeBarExtension extends Extension {
         this._stop();
         this._settings = null;
         resetLanguage();
+        setIconsDir(null);
     }
 
     async _start() {

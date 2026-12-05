@@ -154,4 +154,4 @@ deletes everything again).
 
 GPL-2.0-or-later, see [LICENSE](LICENSE).
 
-The logo (`docs/logo.svg`) uses the icon "home-automation" from [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache-2.0.
+The logo (`docs/logo.svg`) uses the icon "home-automation" from [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache-2.0. The other icons in `extension/icons/` (gear, playback, volume, …) are Material Design Icons as well; each SVG names its source.

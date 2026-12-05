@@ -16,6 +16,7 @@ import * as areas from '../core/areas.js';
 import {schedule} from './glib.js';
 import {switchItem, syncSwitch} from './switchItem.js';
 import {addToQuickMenuHeader, settingsButton} from './settingsButton.js';
+import {icon as namedIcon} from './icons.js';
 import {_} from '../core/i18n.js';
 
 const ICON = 'display-brightness-symbolic';
@@ -23,7 +24,7 @@ const ICON = 'display-brightness-symbolic';
 const RoomToggle = GObject.registerClass(
 class RoomToggle extends QuickMenuToggle {
     constructor({ha, ma, getStates, onError, openPreferences}) {
-        super({title: 'Home Bar', iconName: ICON, toggleMode: false});
+        super({title: 'Home Bar', gicon: namedIcon(ICON), toggleMode: false});
         this._ha = ha;
         this._ma = ma;
         this._getStates = getStates;
@@ -70,7 +71,7 @@ class RoomToggle extends QuickMenuToggle {
             return;
 
         this.title = room.name;
-        this.menu.setHeader(ICON, 'Home Bar', room.name);
+        this.menu.setHeader(namedIcon(ICON), 'Home Bar', room.name);
         const states = this._getStates();
 
         // Single lights only if there is more than one – otherwise the toggle is enough
@@ -96,7 +97,7 @@ class RoomToggle extends QuickMenuToggle {
             this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(_('Scenes')));
             for (const id of room.scenes) {
                 const item = new PopupMenu.PopupImageMenuItem(
-                    entities.friendlyName(states.get(id), id), 'starred-symbolic');
+                    entities.friendlyName(states.get(id), id), namedIcon('starred-symbolic'));
                 item.connect('activate', () =>
                     this._call(this._ha.callService('scene', 'turn_on', {target: {entity_id: id}})));
                 this.menu.addMenuItem(item);
@@ -130,7 +131,7 @@ class RoomToggle extends QuickMenuToggle {
         this.checked = checked;
         this.subtitle = subtitle;
         // header: the extension's name, as in all of its menus; below it the room
-        this.menu.setHeader(ICON, 'Home Bar', subtitle ? `${this._room.name} – ${subtitle}` : this._room.name);
+        this.menu.setHeader(namedIcon(ICON), 'Home Bar', subtitle ? `${this._room.name} – ${subtitle}` : this._room.name);
         for (const [id, item] of this._lightItems)
             item.setSensitive(!entities.isUnavailable(states.get(id)));
     }
@@ -144,12 +145,12 @@ class RoomToggle extends QuickMenuToggle {
             this.menu.addMenuItem(label);
         }
         const row = new PopupMenu.PopupBaseMenuItem({activate: false});
-        row.add_child(new St.Icon({icon_name: 'audio-volume-medium-symbolic', style_class: 'popup-menu-icon'}));
+        row.add_child(new St.Icon({gicon: namedIcon('audio-volume-medium-symbolic'), style_class: 'popup-menu-icon'}));
         const slider = new Slider(0);
         slider.x_expand = true;
         row.add_child(slider);
         const playBtn = new St.Button({
-            child: new St.Icon({icon_name: 'media-playback-start-symbolic', style_class: 'popup-menu-icon'}),
+            child: new St.Icon({gicon: namedIcon('media-playback-start-symbolic'), style_class: 'popup-menu-icon'}),
             style_class: 'button home-bar-mini',
             can_focus: true,
             accessible_name: _('Play/Pause'),
@@ -178,7 +179,7 @@ class RoomToggle extends QuickMenuToggle {
         const s = this._getStates().get(id);
         if (entry.label)
             entry.label.text = entities.friendlyName(s, id);
-        entry.playBtn.child.icon_name = entities.playButtonIcon(s);
+        entry.playBtn.child.gicon = namedIcon(entities.playButtonIcon(s));
         entry.playBtn.reactive = !entities.isUnavailable(s);
         const volume = s?.attributes?.volume_level;
         if (typeof volume === 'number' && !entry.cancel) {

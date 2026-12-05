@@ -18,14 +18,16 @@ import {_, format, ngettext} from '../core/i18n.js';
 import {loadSnapshot, snapshotSummary} from '../core/home.js';
 import {findEntryId, findPlayers} from '../core/musicAssistant.js';
 import {createConnection, schedule} from './glib.js';
-import {LANGUAGE_NAMES, applyLanguage, availableLanguages} from './language.js';
+import {applyLanguage} from './language.js';
+import {iconName} from './icons.js';
+import {addLanguageGroup, addPage, preparePreferences} from './prefsCommon.js';
 import {lookupToken, storeToken, clearToken} from './secret.js';
 
 // ---------------------------------------------------------------- Helpers
 
-function iconButton(iconName, tooltip, onClick) {
+function iconButton(icon, tooltip, onClick) {
     const b = new Gtk.Button({
-        icon_name: iconName, tooltip_text: tooltip,
+        icon_name: iconName(icon), tooltip_text: tooltip,
         valign: Gtk.Align.CENTER, css_classes: ['flat'],
     });
     b.connect('clicked', onClick);
@@ -62,7 +64,7 @@ function choose(parent, title, items, onPick) {
             title: it.title, subtitle: it.subtitle ?? '', use_markup: false, activatable: true,
         });
         if (it.icon)
-            row.add_prefix(new Gtk.Image({icon_name: it.icon}));
+            row.add_prefix(new Gtk.Image({icon_name: iconName(it.icon)}));
         row.connect('activated', () => {
             onPick(it);
             dialog.close();
@@ -114,7 +116,6 @@ function dynamicRows(page, group, settings, key, build) {
  */
 export function buildPreferences(window, settings, ext) {
     applyLanguage(ext, settings.get_string('language'));
-    const languages = availableLanguages(ext);
     window.search_enabled = false;
     const toast = title => window.add_toast?.(new Adw.Toast({title}));
 
@@ -145,20 +146,20 @@ export function buildPreferences(window, settings, ext) {
         return [snapshotSummary(snap, maAvailable, playerIds.size), ...snap.warnings].join('\n');
     }
 
-    // ------------------------------------------------ Page: Connection
-    const connPage = new Adw.PreferencesPage({title: _('Connection'), icon_name: 'network-server-symbolic'});
-    window.add(connPage);
+    // ------------------------------------------------ Page: General (connection)
+    preparePreferences(window, ext, 'home-bar');
+    const connPage = addPage(window, ext, _('General'), 'preferences-system-symbolic');
 
     const status = new Adw.ActionRow({title: _('Status'), subtitle: _('Not checked yet'), subtitle_lines: 0});
-    const statusIcon = new Gtk.Image({icon_name: 'dialog-question-symbolic'});
+    const statusIcon = new Gtk.Image({icon_name: iconName('dialog-question-symbolic')});
     status.add_prefix(statusIcon);
     const setStatus = (ok, text) => {
         status.subtitle = text;
-        statusIcon.icon_name = ok ? 'emblem-ok-symbolic' : 'dialog-warning-symbolic';
+        statusIcon.icon_name = iconName(ok ? 'emblem-ok-symbolic' : 'dialog-warning-symbolic');
     };
     const test = async () => {
         status.subtitle = _('Checking …');
-        statusIcon.icon_name = 'content-loading-symbolic';
+        statusIcon.icon_name = iconName('content-loading-symbolic');
         try {
             setStatus(true, await load());
         } catch (e) {
@@ -220,26 +221,10 @@ export function buildPreferences(window, settings, ext) {
     });
     ha.add(clear);
 
-    // Language: system language or any bundled translation
-    const langGroup = new Adw.PreferencesGroup({title: _('Language')});
-    connPage.add(langGroup);
-    const langOptions = [['', _('System language')], ...languages.map(code => [code, LANGUAGE_NAMES[code] ?? code])];
-    const langRow = new Adw.ComboRow({
-        title: _('Language'),
-        subtitle: _('Applies to the menu immediately and to this window when reopened'),
-        model: Gtk.StringList.new(langOptions.map(([, label]) => label)),
-    });
-    const syncLang = () => {
-        const i = langOptions.findIndex(([code]) => code === settings.get_string('language'));
-        langRow.selected = Math.max(0, i);
-    };
-    syncLang();
-    langRow.connect('notify::selected', () => settings.set_string('language', langOptions[langRow.selected][0]));
-    langGroup.add(langRow);
+    addLanguageGroup(connPage, settings, ext);
 
     // ------------------------------------------------ Page: Menu
-    const menuPage = new Adw.PreferencesPage({title: _('Menu'), icon_name: 'view-list-symbolic'});
-    window.add(menuPage);
+    const menuPage = addPage(window, ext, _('Menu'), 'view-list-symbolic');
 
     // Rooms: one switch per room, nothing to type
     const roomGroup = new Adw.PreferencesGroup({
@@ -297,12 +282,12 @@ export function buildPreferences(window, settings, ext) {
             title: id ? room?.name ?? _('Room') : _('Choose room …'),
             subtitle, use_markup: false, activatable: true,
         });
-        row.add_prefix(new Gtk.Image({icon_name: 'user-home-symbolic'}));
+        row.add_prefix(new Gtk.Image({icon_name: iconName('user-home-symbolic')}));
         if (id) {
             row.add_suffix(iconButton('user-trash-symbolic', _('Remove toggle'),
                 () => settings.set_string('quick-room', '')));
         }
-        row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        row.add_suffix(new Gtk.Image({icon_name: iconName('go-next-symbolic')}));
         row.connect('activated', async () => {
             if (!rooms.length) {
                 try {
@@ -342,7 +327,7 @@ export function buildPreferences(window, settings, ext) {
                 use_markup: false,
             });
             row.add_prefix(new Gtk.Image({
-                icon_name: entities.DOMAIN_ICONS[entities.domainOf(id)] ?? 'emblem-system-symbolic',
+                icon_name: iconName(entities.DOMAIN_ICONS[entities.domainOf(id)] ?? 'emblem-system-symbolic'),
             }));
             const up = iconButton('go-up-symbolic', _('Move up'), () => setFavorites(entities.moveUp(favs, i)));
             up.sensitive = i > 0;
@@ -352,7 +337,7 @@ export function buildPreferences(window, settings, ext) {
             return row;
         });
 
-        const add = new Adw.ButtonRow({title: _('Add device …'), start_icon_name: 'list-add-symbolic'});
+        const add = new Adw.ButtonRow({title: _('Add device …'), start_icon_name: iconName('list-add-symbolic')});
         add.connect('activated', async () => {
             if (!states.size) {
                 try {

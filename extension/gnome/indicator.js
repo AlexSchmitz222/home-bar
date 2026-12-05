@@ -16,6 +16,7 @@ import {describeError} from '../core/errors.js';
 import * as ma from '../core/musicAssistant.js';
 import {switchItem, syncSwitch} from './switchItem.js';
 import {addMenuHeader, headerRow} from './settingsButton.js';
+import {icon as namedIcon} from './icons.js';
 import {_, format} from '../core/i18n.js';
 
 const TYPE_ICONS = {
@@ -43,7 +44,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._timeouts = new Set();
         this._loaded = false;
 
-        this.add_child(new St.Icon({icon_name: 'user-home-symbolic', style_class: 'system-status-icon'}));
+        this.add_child(new St.Icon({gicon: namedIcon('user-home-symbolic'), style_class: 'system-status-icon'}));
 
         // name and settings button at the top
         addMenuHeader(this.menu, headerRow('home-bar', 'Home Bar', () => {
@@ -54,7 +55,7 @@ class HomeBarIndicator extends PanelMenu.Button {
         this._status = new PopupMenu.PopupMenuItem(_('Connecting …'), {reactive: false});
         this._status.label.clutter_text.line_wrap = true;
         this.menu.addMenuItem(this._status);
-        this._unlockItem = new PopupMenu.PopupImageMenuItem(_('Unlock keyring …'), 'dialog-password-symbolic');
+        this._unlockItem = new PopupMenu.PopupImageMenuItem(_('Unlock keyring …'), namedIcon('dialog-password-symbolic'));
         this._unlockItem.connect('activate', () => this._unlockAction?.());
         this._unlockItem.visible = false;
         this.menu.addMenuItem(this._unlockItem);
@@ -157,7 +158,7 @@ class HomeBarIndicator extends PanelMenu.Button {
 
     _addRoom(room) {
         const sub = new PopupMenu.PopupSubMenuMenuItem(room.name, true);
-        sub.icon.icon_name = 'user-home-symbolic';
+        sub.icon.gicon = namedIcon('user-home-symbolic');
 
         const summary = new St.Label({
             style_class: 'home-bar-dim', y_align: Clutter.ActorAlign.CENTER,
@@ -167,7 +168,7 @@ class HomeBarIndicator extends PanelMenu.Button {
 
         // One click: all lights of the room on/off – without opening the submenu
         const toggle = new St.Button({
-            child: new St.Icon({icon_name: 'display-brightness-symbolic', style_class: 'popup-menu-icon'}),
+            child: new St.Icon({gicon: namedIcon('display-brightness-symbolic'), style_class: 'popup-menu-icon'}),
             style_class: 'button home-bar-room-toggle',
             can_focus: true,
             accessible_name: format(_('Light %s'), room.name),
@@ -259,7 +260,7 @@ class HomeBarIndicator extends PanelMenu.Button {
                 break;
             }
             case 'scene': {
-                const item = new PopupMenu.PopupImageMenuItem(name, 'starred-symbolic');
+                const item = new PopupMenu.PopupImageMenuItem(name, namedIcon('starred-symbolic'));
                 item.connect('activate', () =>
                     this._call(this._ha.callService('scene', 'turn_on', {target: {entity_id: id}})));
                 this._devices.addMenuItem(item);
@@ -326,14 +327,14 @@ class HomeBarIndicator extends PanelMenu.Button {
         let icon;
         if (flat) {
             const head = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-            icon = new St.Icon({icon_name: 'audio-speakers-symbolic', style_class: 'popup-menu-icon'});
+            icon = new St.Icon({gicon: namedIcon('audio-speakers-symbolic'), style_class: 'popup-menu-icon'});
             head.add_child(icon);
             label = new St.Label({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             head.add_child(label);
             menu.addMenuItem(head);
         } else {
             const sub = new PopupMenu.PopupSubMenuMenuItem('', true);
-            sub.icon.icon_name = 'audio-speakers-symbolic';
+            sub.icon.gicon = namedIcon('audio-speakers-symbolic');
             icon = sub.icon;
             label = sub.label;
             menu.addMenuItem(sub);
@@ -349,7 +350,7 @@ class HomeBarIndicator extends PanelMenu.Button {
             ['media-skip-forward-symbolic', () => this._ma.next(id), _('Next')],
         ]) {
             const btn = new St.Button({
-                child: new St.Icon({icon_name: iconName, style_class: 'popup-menu-icon'}),
+                child: new St.Icon({gicon: namedIcon(iconName), style_class: 'popup-menu-icon'}),
                 style_class: 'button home-bar-mini',
                 can_focus: true,
                 accessible_name: name,
@@ -411,7 +412,7 @@ class HomeBarIndicator extends PanelMenu.Button {
             return;
         const s = this._states.get(id);
         entry.label.text = entities.playerLabel(s, id, this._playerNames?.get(id));
-        entry.playBtn.child.icon_name = entities.playButtonIcon(s);
+        entry.playBtn.child.gicon = namedIcon(entities.playButtonIcon(s));
 
         // Cover instead of the speaker icon as soon as it is loaded
         const cover = this.coverFor?.(s);
@@ -420,7 +421,7 @@ class HomeBarIndicator extends PanelMenu.Button {
             entry.icon.icon_size = 32;
         } else {
             entry.icon.gicon = null;
-            entry.icon.icon_name = 'audio-speakers-symbolic';
+            entry.icon.gicon = namedIcon('audio-speakers-symbolic');
             entry.icon.icon_size = -1;
         }
 
@@ -458,7 +459,7 @@ class HomeBarIndicator extends PanelMenu.Button {
 
         // Target player: the choice is remembered (search-target), empty = automatic
         this._targetItem = new PopupMenu.PopupSubMenuMenuItem('', true);
-        this._targetItem.icon.icon_name = 'audio-speakers-symbolic';
+        this._targetItem.icon.gicon = namedIcon('audio-speakers-symbolic');
         // Fill it beforehand: an empty submenu cannot be opened (PopupSubMenu.open
         // returns early on isEmpty()). Only refresh it when opening.
         this._targetItem.menu.connect('open-state-changed', (_m, open) => {
@@ -532,7 +533,7 @@ class HomeBarIndicator extends PanelMenu.Button {
             }
             for (const it of items) {
                 const label = it.subtitle ? `${it.name} – ${it.subtitle}` : it.name;
-                const row = new PopupMenu.PopupImageMenuItem(label, TYPE_ICONS[it.type] ?? 'audio-x-generic-symbolic');
+                const row = new PopupMenu.PopupImageMenuItem(label, namedIcon(TYPE_ICONS[it.type] ?? 'audio-x-generic-symbolic'));
                 row.connect('activate', () => {
                     const target = this._target();
                     if (target)

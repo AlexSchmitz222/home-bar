@@ -9,6 +9,19 @@ numbered with SemVer.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-05
+
+### Changed
+
+- All icons the extension shows itself – including those that came from GNOME's icon theme
+  before (gear, play, volume, trash, …) – are Material Design Icons by Pictogrammers, bundled
+  in `extension/icons/`, so they look the same on every desktop theme. App and file icons
+  stay the theme's.
+- The preferences are built like those of the author's other extensions: every page starts
+  with the logo and the name and version of the extension; the first page is "General" and
+  ends with the language setting.
+- The first page "Connection" is called "General".
+
 ## [1.7.0] - 2026-12-04
 
 ### Added

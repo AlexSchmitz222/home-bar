@@ -262,305 +262,310 @@ msgstr "Music Assistant ist in Home Assistant nicht eingerichtet (Einstellungen 
 msgid "Music Assistant not set up in Home Assistant"
 msgstr "Music Assistant in Home Assistant nicht eingerichtet"
 
-#: extension/extension.js:85
+#: extension/extension.js:88
 msgid "Waiting for keyring …"
 msgstr "Warte auf Schlüsselbund …"
 
-#: extension/extension.js:117 extension/gnome/indicator.js:59
+#: extension/extension.js:120 extension/gnome/indicator.js:55
 msgid "Connecting …"
 msgstr "Verbinde …"
 
-#: extension/extension.js:147
+#: extension/extension.js:150
 msgid "Connection lost …"
 msgstr "Verbindung getrennt …"
 
-#: extension/extension.js:167
+#: extension/extension.js:170
 msgid "Loading data …"
 msgstr "Lade Daten …"
 
-#: extension/extension.js:192
+#: extension/extension.js:195
 #, c-format
 msgid "Loading failed: %s"
 msgstr "Fehler beim Laden: %s"
 
-#: extension/gnome/indicator.js:62
+#: extension/gnome/indicator.js:58
 msgid "Unlock keyring …"
 msgstr "Schlüsselbund entsperren …"
 
-#: extension/gnome/indicator.js:67 extension/gnome/prefsUi.js:246
+#: extension/gnome/indicator.js:63 extension/gnome/prefsUi.js:231
 msgid "Rooms"
 msgstr "Räume"
 
-#: extension/gnome/indicator.js:72 extension/gnome/prefsUi.js:327
+#: extension/gnome/indicator.js:68 extension/gnome/prefsUi.js:312
 msgid "Devices"
 msgstr "Geräte"
 
-#: extension/gnome/indicator.js:76
+#: extension/gnome/indicator.js:72
 msgid "Music"
 msgstr "Musik"
 
-#: extension/gnome/indicator.js:81
+#: extension/gnome/indicator.js:77
 msgid "Search"
 msgstr "Suche"
 
-#: extension/gnome/indicator.js:178
+#: extension/gnome/indicator.js:174
 #, c-format
 msgid "Light %s"
 msgstr "Licht %s"
 
-#: extension/gnome/indicator.js:250
+#: extension/gnome/indicator.js:246
 msgid "Choose favorites in the preferences"
 msgstr "Favoriten in den Einstellungen festlegen"
 
-#: extension/gnome/indicator.js:300
+#: extension/gnome/indicator.js:296
 msgid "No Music Assistant players found"
 msgstr "Keine Music-Assistant-Player gefunden"
 
-#: extension/gnome/indicator.js:352
+#: extension/gnome/indicator.js:348
 msgid "Previous"
 msgstr "Zurück"
 
-#: extension/gnome/indicator.js:353 extension/gnome/quickToggle.js:154
+#: extension/gnome/indicator.js:349 extension/gnome/quickToggle.js:156
 msgid "Play/Pause"
 msgstr "Abspielen/Pause"
 
-#: extension/gnome/indicator.js:354
+#: extension/gnome/indicator.js:350
 msgid "Next"
 msgstr "Weiter"
 
-#: extension/gnome/indicator.js:369 extension/gnome/quickToggle.js:90
+#: extension/gnome/indicator.js:365 extension/gnome/quickToggle.js:91
 msgid "Volume"
 msgstr "Lautstärke"
 
-#: extension/gnome/indicator.js:389
+#: extension/gnome/indicator.js:385
 msgid "Play together with"
 msgstr "Zusammen abspielen mit"
 
-#: extension/gnome/indicator.js:455 extension/gnome/indicator.js:521
+#: extension/gnome/indicator.js:451 extension/gnome/indicator.js:517
 msgid "Music, radio, audiobooks, podcasts …"
 msgstr "Musik, Radio, Hörbücher, Podcasts …"
 
-#: extension/gnome/indicator.js:520
+#: extension/gnome/indicator.js:516
 #, c-format
 msgid "Search & play on %s …"
 msgstr "Suchen & abspielen auf %s …"
 
-#: extension/gnome/indicator.js:530
+#: extension/gnome/indicator.js:526
 msgid "Searching …"
 msgstr "Suche …"
 
-#: extension/gnome/indicator.js:535
+#: extension/gnome/indicator.js:531
 msgid "Nothing found"
 msgstr "Nichts gefunden"
 
-#: extension/gnome/indicator.js:562
+#: extension/gnome/indicator.js:558
 #, c-format
 msgid "Error: %s"
 msgstr "Fehler: %s"
 
-#: extension/gnome/prefsUi.js:53
+#: extension/gnome/prefsCommon.js:38
+#, c-format
+msgid "Version %s"
+msgstr "Version %s"
+
+#: extension/gnome/prefsCommon.js:64
+msgid "System language"
+msgstr "Systemsprache"
+
+#: extension/gnome/prefsCommon.js:68 extension/gnome/prefsCommon.js:84
+msgid "Language"
+msgstr "Sprache"
+
+#: extension/gnome/prefsCommon.js:69
+msgid "Applies to the extension immediately and to this window when it is reopened"
+msgstr "Gilt für die Extension sofort und für dieses Fenster beim nächsten Öffnen"
+
+#: extension/gnome/prefsUi.js:55
 msgid "Search …"
 msgstr "Suchen …"
 
-#: extension/gnome/prefsUi.js:134
+#: extension/gnome/prefsUi.js:135
 msgid "No token saved"
 msgstr "Kein Token gespeichert"
 
-#: extension/gnome/prefsUi.js:149
-msgid "Connection"
-msgstr "Verbindung"
+#: extension/gnome/prefsUi.js:151
+msgid "General"
+msgstr "Allgemein"
 
-#: extension/gnome/prefsUi.js:152
+#: extension/gnome/prefsUi.js:153
 msgid "Status"
 msgstr "Status"
 
-#: extension/gnome/prefsUi.js:152
+#: extension/gnome/prefsUi.js:153
 msgid "Not checked yet"
 msgstr "Noch nicht geprüft"
 
-#: extension/gnome/prefsUi.js:160
+#: extension/gnome/prefsUi.js:161
 msgid "Checking …"
 msgstr "Prüfe …"
 
-#: extension/gnome/prefsUi.js:168
+#: extension/gnome/prefsUi.js:169
 msgid "Test connection"
 msgstr "Verbindung testen"
 
-#: extension/gnome/prefsUi.js:176
+#: extension/gnome/prefsUi.js:177
 msgid "Music Assistant runs through the Home Assistant integration – one token is enough. Create a token: Home Assistant → Profile → Security → Long-lived access tokens."
 msgstr "Music Assistant läuft über die Home-Assistant-Integration – ein Token reicht. Token erstellen: Home Assistant → Profil → Sicherheit → Langlebige Zugriffstoken."
 
-#: extension/gnome/prefsUi.js:181
+#: extension/gnome/prefsUi.js:182
 msgid "Server URL"
 msgstr "Server-URL"
 
-#: extension/gnome/prefsUi.js:186
+#: extension/gnome/prefsUi.js:187
 msgid "Invalid URL – example: http://homeassistant.local:8123"
 msgstr "Ungültige URL – Beispiel: http://homeassistant.local:8123"
 
-#: extension/gnome/prefsUi.js:195
+#: extension/gnome/prefsUi.js:196
 msgid "Access token (saved)"
 msgstr "Zugriffstoken (gespeichert)"
 
-#: extension/gnome/prefsUi.js:195
+#: extension/gnome/prefsUi.js:196
 msgid "Access token"
 msgstr "Zugriffstoken"
 
-#: extension/gnome/prefsUi.js:206
+#: extension/gnome/prefsUi.js:207
 msgid "Token saved in the keyring"
 msgstr "Token im Schlüsselbund gespeichert"
 
-#: extension/gnome/prefsUi.js:209
+#: extension/gnome/prefsUi.js:210
 #, c-format
 msgid "Saving failed: %s"
 msgstr "Speichern fehlgeschlagen: %s"
 
-#: extension/gnome/prefsUi.js:214
+#: extension/gnome/prefsUi.js:215
 msgid "Remove token"
 msgstr "Token entfernen"
 
-#: extension/gnome/prefsUi.js:219
+#: extension/gnome/prefsUi.js:220
 msgid "No token"
 msgstr "Kein Token"
 
-#: extension/gnome/prefsUi.js:224 extension/gnome/prefsUi.js:228
-msgid "Language"
-msgstr "Sprache"
-
-#: extension/gnome/prefsUi.js:226
-msgid "System language"
-msgstr "Systemsprache"
-
-#: extension/gnome/prefsUi.js:229
-msgid "Applies to the menu immediately and to this window when reopened"
-msgstr "Gilt sofort für das Menü und beim nächsten Öffnen für dieses Fenster"
-
-#: extension/gnome/prefsUi.js:241
+#: extension/gnome/prefsUi.js:227
 msgid "Menu"
 msgstr "Menü"
 
-#: extension/gnome/prefsUi.js:247
+#: extension/gnome/prefsUi.js:232
 msgid "Rooms from Home Assistant with their lights and Music Assistant players. Rooms switched off do not appear in the menu."
 msgstr "Räume aus Home Assistant mit ihren Lichtern und Music-Assistant-Playern. Ausgeschaltete Räume erscheinen nicht im Menü."
 
-#: extension/gnome/prefsUi.js:269
+#: extension/gnome/prefsUi.js:254
 msgid "No rooms loaded yet"
 msgstr "Noch keine Räume geladen"
 
-#: extension/gnome/prefsUi.js:270
+#: extension/gnome/prefsUi.js:255
 msgid "Shown after the connection test"
 msgstr "Werden nach dem Verbindungstest angezeigt"
 
-#: extension/gnome/prefsUi.js:272
+#: extension/gnome/prefsUi.js:257
 msgid "Load"
 msgstr "Laden"
 
-#: extension/gnome/prefsUi.js:276
+#: extension/gnome/prefsUi.js:261
 #, c-format
 msgid "%d more room without lights or players"
 msgid_plural "%d more rooms without lights or players"
 msgstr[0] "%d weiterer Raum ohne Lichter oder Player"
 msgstr[1] "%d weitere Räume ohne Lichter oder Player"
 
-#: extension/gnome/prefsUi.js:277
+#: extension/gnome/prefsUi.js:262
 msgid "Not shown in the menu"
 msgstr "Werden im Menü nicht angezeigt"
 
-#: extension/gnome/prefsUi.js:286
+#: extension/gnome/prefsUi.js:271
 msgid "Quick Settings"
 msgstr "Schnelleinstellungen"
 
-#: extension/gnome/prefsUi.js:287
+#: extension/gnome/prefsUi.js:272
 msgid "Toggle for one room in the system menu at the top right: a click switches the light, the arrow opens volume and scenes."
 msgstr "Schalter für einen Raum im Systemmenü oben rechts: Klick schaltet das Licht, der Pfeil öffnet Lautstärke und Szenen."
 
-#: extension/gnome/prefsUi.js:293
+#: extension/gnome/prefsUi.js:278
 msgid "Off – no toggle"
 msgstr "Aus – kein Schalter"
 
-#: extension/gnome/prefsUi.js:295
+#: extension/gnome/prefsUi.js:280
 msgid "Loading room …"
 msgstr "Raum wird geladen …"
 
-#: extension/gnome/prefsUi.js:297
+#: extension/gnome/prefsUi.js:282
 msgid "Room"
 msgstr "Raum"
 
-#: extension/gnome/prefsUi.js:297
+#: extension/gnome/prefsUi.js:282
 msgid "Choose room …"
 msgstr "Raum wählen …"
 
-#: extension/gnome/prefsUi.js:302
+#: extension/gnome/prefsUi.js:287
 msgid "Remove toggle"
 msgstr "Schalter entfernen"
 
-#: extension/gnome/prefsUi.js:311
+#: extension/gnome/prefsUi.js:296
 #, c-format
 msgid "Rooms could not be loaded: %s"
 msgstr "Räume nicht ladbar: %s"
 
-#: extension/gnome/prefsUi.js:317
+#: extension/gnome/prefsUi.js:302
 msgid "No rooms with lights or players found"
 msgstr "Keine Räume mit Lichtern oder Playern gefunden"
 
-#: extension/gnome/prefsUi.js:320
+#: extension/gnome/prefsUi.js:305
 msgid "Room for Quick Settings"
 msgstr "Raum für die Schnelleinstellungen"
 
-#: extension/gnome/prefsUi.js:328
+#: extension/gnome/prefsUi.js:313
 msgid "These entities appear in the panel menu – in this order."
 msgstr "Diese Entitäten erscheinen im Panel-Menü – in dieser Reihenfolge."
 
-#: extension/gnome/prefsUi.js:341
+#: extension/gnome/prefsUi.js:326
 #, c-format
 msgid "%s · not loaded yet"
 msgstr "%s · noch nicht geladen"
 
-#: extension/gnome/prefsUi.js:347
+#: extension/gnome/prefsUi.js:332
 msgid "Move up"
 msgstr "Nach oben"
 
-#: extension/gnome/prefsUi.js:350
+#: extension/gnome/prefsUi.js:335
 msgid "Remove"
 msgstr "Entfernen"
 
-#: extension/gnome/prefsUi.js:355
+#: extension/gnome/prefsUi.js:340
 msgid "Add device …"
 msgstr "Gerät hinzufügen …"
 
-#: extension/gnome/prefsUi.js:361
+#: extension/gnome/prefsUi.js:346
 #, c-format
 msgid "Entities could not be loaded: %s"
 msgstr "Entitäten nicht ladbar: %s"
 
-#: extension/gnome/prefsUi.js:365
+#: extension/gnome/prefsUi.js:350
 msgid "Add device"
 msgstr "Gerät hinzufügen"
 
-#: extension/gnome/prefsUi.js:372
+#: extension/gnome/prefsUi.js:357
 msgid "Media controls"
 msgstr "Medienanzeige"
 
-#: extension/gnome/prefsUi.js:375
+#: extension/gnome/prefsUi.js:360
 msgid "Show players in the media controls"
 msgstr "Player in der Medienanzeige zeigen"
 
-#: extension/gnome/prefsUi.js:376
+#: extension/gnome/prefsUi.js:361
 msgid "Playing Music Assistant players appear in GNOME’s media controls, on the lock screen and in media-deck; the media keys control them as well."
 msgstr "Spielende Music-Assistant-Player erscheinen in GNOMEs Medienanzeige, auf dem Sperrbildschirm und in media-deck; die Medientasten steuern sie dann mit."
 
-#: extension/gnome/prefsUi.js:381
+#: extension/gnome/prefsUi.js:366
 msgid "Music search"
 msgstr "Musiksuche"
 
-#: extension/gnome/prefsUi.js:384
+#: extension/gnome/prefsUi.js:369
 msgid "Results per media type"
 msgstr "Treffer pro Medientyp"
 
-#: extension/gnome/quickToggle.js:96
+#: extension/gnome/quickToggle.js:97
 msgid "Scenes"
 msgstr "Szenen"
 
-#: extension/gnome/settingsButton.js:19
+#: extension/gnome/settingsButton.js:21
 msgid "Settings"
 msgstr "Einstellungen"
