@@ -9,6 +9,14 @@ numbered with SemVer.
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-05
+
+### Fixed
+
+- Actions for other extensions (Actions1) only accept what `ListActions` offers: a shortcut
+  for an entity that was removed from the favorites, or for a hidden room, no longer works
+  behind the user's back.
+
 ## [1.9.2] - 2026-12-05
 
 ### Fixed

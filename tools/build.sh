@@ -51,11 +51,20 @@ run_tests() {
         python3 -m unittest discover -q -s tests
     fi
     # gjs tests that need their own session bus start it themselves (dbus-run-session)
-    local t
+    local t run=()
+    if compgen -G 'tests/gnome/*.js' >/dev/null && [[ -z ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]]; then
+        # the preferences tests create real GTK widgets
+        if command -v xvfb-run >/dev/null; then
+            run=(xvfb-run -a)
+        else
+            echo "No display: the gjs tests need one. Run this inside the desktop session or install xvfb." >&2
+            return 1
+        fi
+    fi
     for t in tests/gnome/*.js; do
         [[ -e $t ]] || continue
         echo "  gjs $t"
-        GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=extension/schemas gjs -m "$t"
+        GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=extension/schemas "${run[@]}" gjs -m "$t"
     done
 }
 

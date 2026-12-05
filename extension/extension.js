@@ -214,11 +214,7 @@ export default class HomeBarExtension extends Extension {
         this._brightness = new Map();   // action id → {steps, pending, timer}
         try {
             this._actions = new ActionsService(PROVIDER, {
-                list: () => homeActions({
-                    ...this._home(),
-                    favorites: this._settings.get_strv('favorite-entities'),
-                    hiddenAreas: this._settings.get_strv('hidden-areas'),
-                }),
+                list: () => this._offeredActions(),
                 activate: id => this._activateAction(id),
                 adjust: (id, delta) => this._adjustAction(id, delta),
             });
@@ -236,6 +232,19 @@ export default class HomeBarExtension extends Extension {
         this._actions = null;
     }
 
+    _offeredActions() {
+        return homeActions({
+            ...this._home(),
+            favorites: this._settings.get_strv('favorite-entities'),
+            hiddenAreas: this._settings.get_strv('hidden-areas'),
+        });
+    }
+
+    /** Only what ListActions offers can be called (not any entity, not a hidden room). */
+    _isOffered(id) {
+        return this._offeredActions().some(([offered]) => offered === id);
+    }
+
     _home() {
         return {rooms: this._rooms ?? [], states: this._indicator?.states ?? new Map()};
     }
@@ -249,7 +258,7 @@ export default class HomeBarExtension extends Extension {
             this._indicator?.menu.toggle();
             return Boolean(this._indicator);
         }
-        const call = activateCall(id, this._home());
+        const call = this._isOffered(id) ? activateCall(id, this._home()) : null;
         if (!call || !this._ha?.ready)
             return false;
         this._send(call);
@@ -258,7 +267,7 @@ export default class HomeBarExtension extends Extension {
 
     /** Brightness along a swipe: whole percent steps, sent at most every BRIGHTNESS_INTERVAL_MS. */
     _adjustAction(id, delta) {
-        if (!brightnessTargets(id, this._home()) || !this._ha?.ready)
+        if (!this._isOffered(id) || !brightnessTargets(id, this._home()) || !this._ha?.ready)
             return false;
         if (delta === 0)
             return true;

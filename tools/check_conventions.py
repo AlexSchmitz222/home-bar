@@ -94,7 +94,10 @@ def normalized(path: Path, name: str) -> str:
 
 
 def find_template() -> Path | None:
-    candidates = [os.environ.get("EXTENSION_TEMPLATE"), ROOT.parent / TEMPLATE_NAME,
+    here = Path(__file__).resolve().parent.parent
+    # the script's own repository counts when it is the template (a clone or git worktree)
+    candidates = [os.environ.get("EXTENSION_TEMPLATE"), here if here.name == TEMPLATE_NAME else None,
+                  ROOT.parent / TEMPLATE_NAME,
                   Path.home() / "Documents/Projects/Shell Extensions" / TEMPLATE_NAME]
     for c in candidates:
         if c and (Path(c) / "tools/check_conventions.py").is_file():
@@ -316,6 +319,7 @@ def sync() -> int:
     if template == ROOT:
         print("this is the template; nothing to sync")
         return 0
+    print(f"template: {template}")
     package = ROOT / "package.json"
     default_license = json.loads(package.read_text()).get("license") if package.is_file() else None
     for name in SHARED:

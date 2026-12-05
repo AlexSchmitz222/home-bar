@@ -42,7 +42,7 @@ in Home Assistant.
 ### From a release ZIP
 
 ```bash
-gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v1.9.2.shell-extension.zip
+gnome-extensions install --force releases/home-bar@alexschmitz222.github.io-v1.9.3.shell-extension.zip
 ```
 
 ### From source
